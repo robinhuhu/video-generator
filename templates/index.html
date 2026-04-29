@@ -1,0 +1,717 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VideoForge - 视频生成工具</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="top-bar">
+            <div class="logo">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                </svg>
+                <span>VideoForge</span>
+            </div>
+            <div class="top-actions">
+                <button id="btnUndo" class="btn btn-ghost btn-xs" title="撤销" disabled>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h8a8 8 0 0 1 8 8v3"/></svg>
+                </button>
+                <button id="btnRedo" class="btn btn-ghost btn-xs" title="重做" disabled>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9h-8a8 8 0 0 0-8 8v3"/></svg>
+                </button>
+                <button id="btnSyncTimeline" class="btn btn-ghost btn-xs" title="同步时间轴">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M20.5 15a9 9 0 0 1-14.85 3.36L1 14"/></svg>
+                </button>
+                <span id="saveStatusBadge" class="save-status-badge idle">未保存</span>
+                <span id="historyBadge" class="history-badge">U0 / R0</span>
+                <select id="projectSelect" class="select-minimal">
+                    <option value="">新建项目</option>
+                </select>
+                <button id="btnNewProject" class="btn btn-ghost" title="新建项目">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </button>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <aside class="panel panel-left">
+                <section class="panel-section">
+                    <h3 class="section-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        图片素材
+                    </h3>
+                    <div id="imageUploadZone" class="upload-zone">
+                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <p>拖拽图片到此处<br><span class="text-muted">或点击上传</span></p>
+                        <input type="file" id="imageInput" multiple accept="image/*" hidden>
+                    </div>
+                    <div id="imageList" class="image-list"></div>
+                </section>
+
+                <section class="panel-section">
+                    <h3 class="section-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                        背景音乐
+                    </h3>
+                    <div id="bgmUploadZone" class="upload-zone upload-zone-small">
+                        <p>上传 BGM（可选）</p>
+                        <input type="file" id="bgmInput" accept="audio/*" hidden>
+                    </div>
+                    <div class="form-group" style="margin-top:8px;">
+                        <label for="bgmLibrarySelect" style="font-size:12px;">或从音乐库选择</label>
+                        <select id="bgmLibrarySelect" class="select-field">
+                            <option value="">-- 请选择库内 BGM --</option>
+                        </select>
+                        <button id="btnApplyLibraryBgm" class="btn btn-ghost btn-xs" style="margin-top:6px; width:100%;">应用库内 BGM</button>
+                    </div>
+                    <div id="bgmInfo" class="bgm-info" style="display:none">
+                        <span id="bgmName"></span>
+                        <button class="btn btn-ghost btn-xs" id="btnRemoveBgm">×</button>
+                    </div>
+                    <div class="slider-group">
+                        <label>BGM 音量</label>
+                        <input type="range" id="bgmVolume" min="0" max="50" value="15" class="slider">
+                        <span id="bgmVolumeLabel">15%</span>
+                    </div>
+                    <button id="btnPreviewMixSample" class="btn btn-ghost btn-xs btn-full" style="margin-top:8px;">试听 5 秒混音</button>
+                </section>
+
+                <section class="panel-section">
+                    <h3 class="section-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        全局设置
+                    </h3>
+
+                    <div class="form-group" style="display:flex; align-items:center; justify-content:space-between; margin-bottom:5px;">
+                        <label for="enableSubtitles" class="form-label" style="margin-bottom:0;">生成字幕</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="enableSubtitles" checked onchange="document.getElementById('subtitleOptions').style.display = this.checked ? 'block' : 'none'">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div id="subtitleOptions" style="background: var(--bg-primary); padding: 10px; border-radius: var(--radius-sm); margin-bottom: 15px; border: 1px solid var(--border-light);">
+                        <div class="form-group" style="margin-bottom:10px;">
+                            <label for="subFontSize" class="form-label" style="font-size:12px;">字幕字号（默认 56）</label>
+                            <input type="number" id="subFontSize" class="input-field" value="56" min="20" max="150" step="2">
+                        </div>
+                        <div style="display:flex; gap:10px;">
+                            <div class="form-group" style="flex:1; margin-bottom:0;">
+                                <label for="subMarginSide" class="form-label" style="font-size:12px;">左右边距</label>
+                                <input type="number" id="subMarginSide" class="input-field" value="40" min="0" max="500" step="10">
+                            </div>
+                            <div class="form-group" style="flex:1; margin-bottom:0;">
+                                <label for="subMarginBottom" class="form-label" style="font-size:12px;">底部边距</label>
+                                <input type="number" id="subMarginBottom" class="input-field" value="180" min="0" max="1000" step="10">
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-top:10px;">
+                            <label for="subtitleStyle" class="form-label" style="font-size:12px;">字幕风格</label>
+                            <select id="subtitleStyle" class="select-field">
+                                <option value="default" selected>默认</option>
+                                <option value="lively">活泼</option>
+                                <option value="clean">简洁</option>
+                                <option value="impact">冲击（短视频）</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-top:10px;">
+                            <label for="subtitleFont" class="form-label" style="font-size:12px;">字幕字体</label>
+                            <select id="subtitleFont" class="select-field">
+                                <option value="yahei" selected>微软雅黑</option>
+                                <option value="deng">等线</option>
+                                <option value="hei">黑体</option>
+                                <option value="song">宋体</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-top:8px;">
+                            <label for="subtitleFontLibrarySelect" class="form-label" style="font-size:12px;">库字体（MoneyPrinterTurbo 风格）</label>
+                            <select id="subtitleFontLibrarySelect" class="select-field">
+                                <option value="">-- 请选择库字体 --</option>
+                            </select>
+                            <button id="btnApplyLibraryFont" class="btn btn-ghost btn-xs" style="margin-top:6px; width:100%;">应用到字幕字体</button>
+                        </div>
+                        <div class="form-group" style="margin-top:10px; margin-bottom:0;">
+                            <label style="display:flex; align-items:center; gap:8px; margin-bottom:0;">
+                                <input type="checkbox" id="subtitleSafePreview" checked>
+                                显示字幕安全区预览
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>导出档位</label>
+                        <select id="renderProfile" class="select-field">
+                            <option value="draft">Draft（更快，较小）</option>
+                            <option value="publish" selected>Publish（默认推荐）</option>
+                            <option value="high">High（更高画质）</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-top:-4px;">
+                        <button id="btnApplyDouyinPreset" class="btn btn-accent btn-sm" style="width:100%;">一键应用抖音风（节奏+字幕+音频）</button>
+                    </div>
+                    <div class="form-group" style="margin-top:-6px;">
+                        <label for="projectPresetSelect" style="font-size:12px;">一键预设（场景模板）</label>
+                        <select id="projectPresetSelect" class="select-field">
+                            <option value="">-- 请选择预设 --</option>
+                        </select>
+                        <button id="btnApplyProjectPreset" class="btn btn-ghost btn-xs" style="margin-top:6px; width:100%;">应用预设</button>
+                    </div>
+                    <div class="form-group" style="margin-top:-6px;">
+                        <button id="btnApplyShortVideoFx" class="btn btn-ghost btn-sm" style="width:100%;">一键应用转场包 + 镜头运动</button>
+                    </div>
+
+                    <div class="form-group">
+                        <label>TTS 声音</label>
+                        <select id="ttsVoice" class="select-field">
+                            <option value="xiaoxiao">xiaoxiao</option>
+                            <option value="xiaoyi">xiaoyi</option>
+                            <option value="yunjian">yunjian</option>
+                            <option value="yunxi">yunxi</option>
+                            <option value="yunxia">yunxia</option>
+                            <option value="yunyang">yunyang</option>
+                            <option value="xiaobei">xiaobei</option>
+                            <option value="xiaoni">xiaoni</option>
+                            <option value="hiugaai">hiugaai</option>
+                            <option value="hiumaan">hiumaan</option>
+                            <option value="wanlung">wanlung</option>
+                            <option value="hsiaochen">hsiaochen</option>
+                            <option value="hsiaoyu">hsiaoyu</option>
+                            <option value="yunjhe">yunjhe</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>语速</label>
+                        <select id="ttsRate" class="select-field">
+                            <option value="-20%">慢速 (-20%)</option>
+                            <option value="-10%">偏慢 (-10%)</option>
+                            <option value="+0%" selected>正常 (0%)</option>
+                            <option value="+10%">偏快 (+10%)</option>
+                            <option value="+20%">快速 (+20%)</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; gap:10px;">
+                        <div class="form-group" style="flex:1;">
+                            <label>音量</label>
+                            <select id="ttsVolume" class="select-field">
+                                <option value="-20%">-20%</option>
+                                <option value="-10%">-10%</option>
+                                <option value="+0%" selected>0%</option>
+                                <option value="+10%">+10%</option>
+                                <option value="+20%">+20%</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="flex:1;">
+                            <label>音调</label>
+                            <select id="ttsPitch" class="select-field">
+                                <option value="-10Hz">-10Hz</option>
+                                <option value="-5Hz">-5Hz</option>
+                                <option value="+0Hz" selected>0Hz</option>
+                                <option value="+5Hz">+5Hz</option>
+                                <option value="+10Hz">+10Hz</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+                            <input type="checkbox" id="ttsFallbackEnabled" checked>
+                            TTS 失败自动切备用音色
+                        </label>
+                        <input type="text" id="ttsFallbackVoices" class="input-field" placeholder="xiaoxiao,yunxi">
+                    </div>
+                    <div class="form-group">
+                        <label style="display:flex; align-items:center; gap:8px; margin-bottom:0;">
+                            <input type="checkbox" id="i2vFallbackToStatic" checked>
+                            I2V 失败自动回退静态图
+                        </label>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <div class="form-group" style="flex:1;">
+                            <label>目标响度 LUFS</label>
+                            <input type="number" id="audioLufsTarget" class="input-field" min="-30" max="-8" step="0.5" value="-16">
+                        </div>
+                        <div class="form-group" style="flex:1;">
+                            <label>真峰值 dBTP</label>
+                            <input type="number" id="audioTruePeakDb" class="input-field" min="-6" max="-0.1" step="0.1" value="-1.5">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>视频标题（顶部显示）</label>
+                        <input type="text" id="videoTitle" class="input-field" placeholder="例如：OpenClaw 的 8 个安全风险">
+                    </div>
+                    <div class="form-group" style="margin-bottom:10px;">
+                        <label for="videoTitleFont">标题字体</label>
+                        <select id="videoTitleFont" class="select-field">
+                            <option value="yahei" selected>微软雅黑</option>
+                            <option value="deng">等线</option>
+                            <option value="hei">黑体</option>
+                            <option value="song">宋体</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; gap:10px; margin-bottom:10px;">
+                        <div class="form-group" style="flex:1;">
+                            <label for="videoTitleX">标题横向位置</label>
+                            <input type="range" id="videoTitleX" class="slider" min="0" max="100" value="50">
+                            <input type="number" id="videoTitleXLabel" class="input-field" min="0" max="100" value="50" style="margin-top:6px;">
+                        </div>
+                        <div class="form-group" style="flex:1;">
+                            <label for="videoTitleY">标题纵向位置</label>
+                            <input type="range" id="videoTitleY" class="slider" min="0" max="30" value="8">
+                            <input type="number" id="videoTitleYLabel" class="input-field" min="0" max="30" value="8" style="margin-top:6px;">
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:10px; margin-bottom:10px;">
+                        <div class="form-group" style="flex:1;">
+                            <label for="videoTitleFontSize">标题字号</label>
+                            <input type="range" id="videoTitleFontSize" class="slider" min="20" max="72" value="44">
+                            <input type="number" id="videoTitleFontSizeLabel" class="input-field" min="20" max="72" value="44" style="margin-top:6px;">
+                        </div>
+                        <div class="form-group" style="flex:1;">
+                            <label for="videoTitleWidth">标题宽度</label>
+                            <input type="range" id="videoTitleWidth" class="slider" min="30" max="100" value="92">
+                            <input type="number" id="videoTitleWidthLabel" class="input-field" min="30" max="100" value="92" style="margin-top:6px;">
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:10px;">
+                        <label for="videoTitlePadding">标题内边距</label>
+                        <input type="range" id="videoTitlePadding" class="slider" min="0" max="32" value="14">
+                        <input type="number" id="videoTitlePaddingLabel" class="input-field" min="0" max="32" value="14" style="margin-top:6px;">
+                    </div>
+                    <div class="form-group">
+                        <label>用户名水印（右上角）</label>
+                        <input type="text" id="creatorUsername" class="input-field" placeholder="例如：your_name">
+                    </div>
+                </section>
+
+            </aside>
+
+            <div class="panel panel-center">
+                <div class="panel-header">
+                    <h3 class="section-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+                        分镜脚本
+                    </h3>
+                    <div style="display:flex;gap:6px">
+                        <button id="btnBatchImport" class="btn btn-accent btn-sm">批量导入</button>
+                        <button id="btnAddScene" class="btn btn-primary btn-sm">添加分镜</button>
+                    </div>
+                </div>
+
+                <div id="sceneList" class="scene-list">
+                    <div class="empty-state">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/></svg>
+                        <p>还没有分镜</p>
+                        <p class="text-muted">点击上方「添加分镜」开始编辑</p>
+                    </div>
+                </div>
+
+                <div id="importIssuePanel" class="import-issue-panel" style="display:none">
+                    <div class="import-issue-header">
+                        <strong>导入问题</strong>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <button id="btnResolveSelectedIssues" class="btn btn-ghost btn-xs">批量处理</button>
+                            <button id="btnReopenSelectedIssues" class="btn btn-ghost btn-xs">恢复未处理</button>
+                            <button id="btnCloseImportIssues" class="btn btn-ghost btn-xs">隐藏</button>
+                        </div>
+                    </div>
+                    <div class="import-issue-filters">
+                        <input id="issueFilterScene" class="input-field" type="number" min="1" placeholder="分镜#">
+                        <input id="issueFilterCode" class="input-field" type="text" placeholder="code">
+                        <select id="issueFilterLevel" class="select-field">
+                            <option value="">全部级别</option>
+                            <option value="error">error</option>
+                            <option value="warning">warning</option>
+                            <option value="info">info</option>
+                        </select>
+                        <select id="issueFilterStatus" class="select-field">
+                            <option value="unresolved" selected>未处理</option>
+                            <option value="resolved">已处理</option>
+                            <option value="all">全部</option>
+                        </select>
+                        <button id="btnRefreshIssues" class="btn btn-ghost btn-xs">刷新</button>
+                    </div>
+                    <div id="importIssueList" class="import-issue-list"></div>
+                </div>
+
+                <div class="timeline-bar">
+                    <div class="timeline-info">
+                        <span>总时长 <strong id="totalDuration">0.0</strong> 秒</span>
+                        <span>分镜数 <strong id="sceneCount">0</strong></span>
+                        <span>已选 <strong id="timelineSelectionCount">0</strong></span>
+                        <span id="timelineChangedHint" class="timeline-changed-hint">变更 -</span>
+                        <label class="timeline-inline-check">
+                            <input type="checkbox" id="timelineRippleMode">
+                            波纹改时长
+                        </label>
+                        <button id="btnTimelineBatchMinus" class="btn btn-ghost btn-xs">批量 -0.5s</button>
+                        <button id="btnTimelineBatchPlus" class="btn btn-ghost btn-xs">批量 +0.5s</button>
+                        <button id="btnTimelineBoxSelect" class="btn btn-ghost btn-xs">框选</button>
+                        <button id="btnTimelineSelectChanged" class="btn btn-ghost btn-xs">选中变更分镜</button>
+                        <select id="timelineBatchTransition" class="select-field timeline-inline-select">
+                            <option value="">批量转场...</option>
+                            <option value="fade">淡入淡出</option>
+                            <option value="slideup">上滑</option>
+                            <option value="slidedown">下滑</option>
+                            <option value="slideleft">左滑</option>
+                            <option value="circleopen">圆形展开</option>
+                            <option value="radial">径向擦除</option>
+                            <option value="wipeup">向上擦除</option>
+                            <option value="dissolve">溶解</option>
+                            <option value="smoothup">平滑上移</option>
+                        </select>
+                        <input id="timelineBatchTransitionDur" class="input-field timeline-inline-input" type="number" min="0.2" max="3" step="0.1" value="0.8" title="批量转场时长">
+                        <button id="btnTimelineApplyTransition" class="btn btn-ghost btn-xs">应用转场</button>
+                    </div>
+                    <div id="timelineTrack" class="timeline-track"></div>
+                    <div class="timeline-batch-panel">
+                        <input id="timelineBatchDurationSet" class="input-field timeline-inline-input" type="number" min="1" max="20" step="0.5" placeholder="时长(s)">
+                        <select id="timelineBatchMotion" class="select-field timeline-inline-select">
+                            <option value="">镜头动效...</option>
+                            <option value="slow_push">缓慢推进</option>
+                            <option value="slow_pull">缓慢拉远</option>
+                            <option value="pan_left">左移</option>
+                            <option value="pan_right">右移</option>
+                            <option value="subject_breathing">主体微动</option>
+                            <option value="ambient_flow">背景流动</option>
+                            <option value="dramatic_parallax">视差层次</option>
+                        </select>
+                        <select id="timelineBatchSubtitleStyle" class="select-field timeline-inline-select">
+                            <option value="">字幕样式...</option>
+                            <option value="default">默认</option>
+                            <option value="impact">冲击</option>
+                            <option value="clean">简洁</option>
+                        </select>
+                        <button id="btnTimelineApplyProps" class="btn btn-ghost btn-xs">批量应用属性</button>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="panel panel-right">
+                <section class="panel-section">
+                    <h3 class="section-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                        预览与生成
+                    </h3>
+
+                    <div id="previewArea" class="preview-area">
+                        <div class="preview-placeholder">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><rect x="2" y="2" width="20" height="20" rx="2"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+                            <p>视频预览</p>
+                        </div>
+                        <div id="subtitleSafeOverlay" class="subtitle-safe-overlay"></div>
+                        <div id="subtitlePreviewOverlay" class="subtitle-preview-overlay">字幕预览</div>
+                        <div id="titlePreviewOverlay" class="title-preview-overlay">标题预览</div>
+                        <video id="videoPreview" style="display:none" controls></video>
+                        <div id="abPreviewWrap" class="ab-preview-wrap" style="display:none;">
+                            <video id="videoPreviewCurrent" controls muted playsinline></video>
+                            <video id="videoPreviewPrevious" controls muted playsinline></video>
+                        </div>
+                    </div>
+
+                    <button id="btnGenerate" class="btn btn-accent btn-lg btn-full">生成视频</button>
+                    <div style="display:flex; gap:8px; margin-top:8px;">
+                        <button id="btnCancelGeneration" class="btn btn-ghost btn-sm" style="flex:1;">取消任务</button>
+                        <button id="btnPauseQueue" class="btn btn-ghost btn-sm" style="flex:1;">暂停队列</button>
+                        <button id="btnResumeQueue" class="btn btn-ghost btn-sm" style="flex:1;">继续队列</button>
+                    </div>
+                    <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12px; color:var(--text-secondary);">
+                        <input type="checkbox" id="partialRenderSelectedOnly" checked>
+                        仅重渲时间轴已选分镜
+                    </label>
+                    <div class="form-group" style="margin-top:8px;">
+                        <label for="partialRenderMode">重渲策略</label>
+                        <select id="partialRenderMode" class="select-field">
+                            <option value="auto" selected>自动决策（推荐）</option>
+                            <option value="force_partial">强制局部重渲</option>
+                            <option value="force_full">强制全量重渲</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-top:8px;">
+                        <label for="rerenderScope">细粒度重渲</label>
+                        <select id="rerenderScope" class="select-field">
+                            <option value="full" selected>全链路重渲</option>
+                            <option value="audio_only">仅音频重渲</option>
+                            <option value="subtitles_only">仅字幕重排</option>
+                            <option value="visual_only">仅画面重渲</option>
+                        </select>
+                    </div>
+                    <div id="renderStrategyHint" class="render-strategy-hint">重渲预估：待分析</div>
+                    <div id="preflightPanel" class="preflight-panel" style="display:none">
+                        <div class="preflight-header">
+                            <strong>生成前检查</strong>
+                            <button id="btnClosePreflight" class="btn btn-ghost btn-xs">隐藏</button>
+                        </div>
+                        <div id="preflightSummary" class="text-muted" style="font-size:12px; margin-bottom:8px;"></div>
+                        <div id="preflightFixActions" class="preflight-fix-actions"></div>
+                        <div id="preflightIssueList" class="preflight-issue-list"></div>
+                    </div>
+
+                    <div id="progressSection" class="progress-section" style="display:none">
+                        <div class="progress-bar-container"><div id="progressBar" class="progress-bar"></div></div>
+                        <p id="progressMessage" class="progress-message">准备中...</p>
+                        <div class="progress-actions">
+                            <button id="btnClearProgressHistory" class="btn btn-ghost btn-xs">清空历史</button>
+                            <button id="btnExportProgressSummary" class="btn btn-ghost btn-xs">导出 Markdown</button>
+                            <button id="btnExportProgressJson" class="btn btn-ghost btn-xs">导出 JSON</button>
+                        </div>
+                        <div id="progressStages" class="progress-stages"></div>
+                        <div id="progressQueues" class="progress-queues"></div>
+                        <div id="partialRenderSummary" class="partial-render-summary" style="display:none"></div>
+                        <div id="progressLogs" class="progress-logs"></div>
+                        <div class="progress-history-toolbar">
+                            <input type="text" id="progressHistorySearch" class="input-field" placeholder="搜索历史：如 seedance / 分镜 3 / 失败">
+                            <select id="progressHistoryFilter" class="select-field">
+                                <option value="all">全部</option>
+                                <option value="error">失败</option>
+                                <option value="full">整片生成</option>
+                                <option value="i2v">I2V</option>
+                            </select>
+                        </div>
+                        <div id="progressHistory" class="progress-history"></div>
+                    </div>
+
+                    <button id="btnDownload" class="btn btn-success btn-lg btn-full" style="display:none">下载视频</button>
+                    <button id="btnDownloadPrevious" class="btn btn-ghost btn-sm btn-full" style="display:none; margin-top:8px;">下载上一版</button>
+                    <button id="btnToggleABPreview" class="btn btn-ghost btn-sm btn-full" style="display:none; margin-top:8px;">对比上一版</button>
+                    <div id="versionCompareSummary" class="version-compare-summary" style="display:none;"></div>
+                    <button id="btnExportVersionCompare" class="btn btn-ghost btn-sm btn-full" style="display:none; margin-top:8px;">导出版本对比</button>
+                    <button id="btnExportDraft" class="btn btn-ghost btn-lg btn-full" style="margin-top:8px;">导出剪映草稿</button>
+                    <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12px; color:var(--text-secondary);">
+                        <input type="checkbox" id="draftExportSelectedOnly">
+                        仅导出时间轴已选分镜
+                    </label>
+                    <button id="btnOpenDraftFolder" class="btn btn-ghost btn-sm btn-full" style="margin-top:8px;">打开草稿目录</button>
+                </section>
+
+                <section class="panel-section">
+                    <h3 class="section-title" style="font-size:13px">快捷操作</h3>
+                    <button id="btnPreviewTts" class="btn btn-ghost btn-sm btn-full">预听当前分镜</button>
+                    <div style="display:flex; gap:8px; margin-top:8px;">
+                        <select id="ttsPreviewSentenceCount" class="select-field" style="flex:1;">
+                            <option value="2">前2句</option>
+                            <option value="3" selected>前3句</option>
+                            <option value="5">前5句</option>
+                        </select>
+                        <button id="btnPreviewLeadTts" class="btn btn-ghost btn-sm" style="flex:1;">预听前几句</button>
+                    </div>
+                    <div style="display:flex; gap:8px; margin-top:8px;">
+                        <select id="ttsPreviewVoiceB" class="select-field" style="flex:1;" title="A/B 试听对比音色 B">
+                            <option value="xiaoxiao" selected>音色B: xiaoxiao</option>
+                            <option value="xiaoyi">音色B: xiaoyi</option>
+                            <option value="yunjian">音色B: yunjian</option>
+                            <option value="yunxi">音色B: yunxi</option>
+                            <option value="yunxia">音色B: yunxia</option>
+                            <option value="yunyang">音色B: yunyang</option>
+                            <option value="xiaobei">音色B: xiaobei</option>
+                            <option value="xiaoni">音色B: xiaoni</option>
+                            <option value="hiugaai">音色B: hiugaai</option>
+                            <option value="hiumaan">音色B: hiumaan</option>
+                            <option value="wanlung">音色B: wanlung</option>
+                            <option value="hsiaochen">音色B: hsiaochen</option>
+                            <option value="hsiaoyu">音色B: hsiaoyu</option>
+                            <option value="yunjhe">音色B: yunjhe</option>
+                        </select>
+                        <button id="btnPreviewLeadTtsAB" class="btn btn-ghost btn-sm" style="flex:1;">前几句 A/B</button>
+                    </div>
+                    <button id="btnBatchI2VGenerate" class="btn btn-ghost btn-sm btn-full" style="margin-top:8px;">批量生成 I2V</button>
+                    <button id="btnRetryFailedI2V" class="btn btn-ghost btn-sm btn-full" style="margin-top:8px;">重试失败 I2V</button>
+                    <div class="form-group" style="margin-top:10px;">
+                        <label for="asrSourceAudio">ASR 音频来源</label>
+                        <select id="asrSourceAudio" class="select-field">
+                            <option value="final" selected>成片 final.mp4</option>
+                            <option value="custom">自定义音频路径</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="asrAudioPath">自定义音频路径（可选）</label>
+                        <input id="asrAudioPath" class="input-field" type="text" placeholder="E:\\path\\audio.wav">
+                    </div>
+                    <div class="form-group">
+                        <label for="asrMode">VibeVoice 接入模式</label>
+                        <select id="asrMode" class="select-field">
+                            <option value="service" selected>HTTP Service</option>
+                            <option value="command">Command</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="asrServiceUrl">Service URL（service 模式）</label>
+                        <input id="asrServiceUrl" class="input-field" type="text" placeholder="http://127.0.0.1:8009/asr">
+                    </div>
+                    <div class="form-group">
+                        <label for="asrHotwords">Hotwords（逗号分隔，可选）</label>
+                        <input id="asrHotwords" class="input-field" type="text" placeholder="OpenClaw,SOUL,Hook">
+                    </div>
+                    <div class="form-group">
+                        <label for="asrCommand">Command（command 模式）</label>
+                        <input id="asrCommand" class="input-field" type="text" placeholder="python run_asr.py --audio {audio_path}">
+                    </div>
+                    <div style="display:flex; gap:8px; margin-top:8px;">
+                        <div class="form-group" style="flex:1; margin-bottom:0;">
+                            <label for="asrMaxChars" style="font-size:12px;">每行最大字宽</label>
+                            <input id="asrMaxChars" class="input-field" type="number" min="8" max="48" step="1" value="24">
+                        </div>
+                        <div class="form-group" style="flex:1; margin-bottom:0;">
+                            <label style="display:flex; align-items:center; gap:6px; margin-top:23px;">
+                                <input id="asrWriteSceneScripts" type="checkbox">
+                                回填分镜脚本
+                            </label>
+                        </div>
+                    </div>
+                    <button id="btnImportAsrSubtitles" class="btn btn-ghost btn-sm btn-full" style="margin-top:8px;">ASR 导入字幕轨道</button>
+                    <div style="display:flex; gap:8px; margin-top:8px;">
+                        <button id="btnAsrHealthCheck" class="btn btn-ghost btn-xs" style="flex:1;">检测 ASR 服务</button>
+                        <button id="btnAsrTestRun" class="btn btn-ghost btn-xs" style="flex:1;">一键测试转写</button>
+                    </div>
+                    <button id="btnApplyAsrSuggestions" class="btn btn-ghost btn-xs btn-full" style="margin-top:8px;">采纳测试建议（Hotwords + 断句长度）</button>
+                    <div id="asrTestResult" class="ducking-results" style="margin-top:8px;"><p class="text-muted">暂无 ASR 测试结果</p></div>
+                    <button id="btnOpenSubtitleEditor" class="btn btn-ghost btn-xs btn-full" style="margin-top:10px;">打开字幕微调</button>
+                    <div id="subtitleEditorPanel" class="ducking-results" style="margin-top:8px; display:none;">
+                        <div style="font-size:12px; color:var(--text-secondary); margin-bottom:6px;">每行格式：`start --> end | speaker | text`（speaker 可省略）</div>
+                        <div id="subtitleEditorStats" style="font-size:12px; color:var(--text-secondary); margin-bottom:6px;">统计：-</div>
+                        <div style="display:flex; gap:8px; margin-bottom:8px;">
+                            <div class="form-group" style="flex:1; margin-bottom:0;">
+                                <label for="subtitleEditorScope" style="font-size:12px;">编辑范围</label>
+                                <select id="subtitleEditorScope" class="select-field">
+                                    <option value="all" selected>全部字幕</option>
+                                    <option value="current_scene">当前分镜字幕</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="flex:1; margin-bottom:0;">
+                                <label for="subtitleEditorSpeakerFilter" style="font-size:12px;">说话人筛选</label>
+                                <select id="subtitleEditorSpeakerFilter" class="select-field">
+                                    <option value="all" selected>全部说话人</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="flex:1; margin-bottom:0;">
+                                <label for="subtitleEditorSceneHint" style="font-size:12px;">当前分镜</label>
+                                <input id="subtitleEditorSceneHint" class="input-field" type="text" value="未选择" readonly>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:8px; margin-bottom:8px;">
+                            <div class="form-group" style="flex:1; margin-bottom:0;">
+                                <label for="subtitleEditorShiftMs" style="font-size:12px;">批量偏移(ms)</label>
+                                <input id="subtitleEditorShiftMs" class="input-field" type="number" step="10" value="100">
+                            </div>
+                            <div class="form-group" style="flex:1; margin-bottom:0;">
+                                <label for="subtitleEditorMinDurMs" style="font-size:12px;">最小时长(ms)</label>
+                                <input id="subtitleEditorMinDurMs" class="input-field" type="number" min="80" step="10" value="120">
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:8px; margin-bottom:8px;">
+                            <button id="btnSubtitleShiftBack" class="btn btn-ghost btn-xs" style="flex:1;">整体前移</button>
+                            <button id="btnSubtitleShiftForward" class="btn btn-ghost btn-xs" style="flex:1;">整体后移</button>
+                            <button id="btnSubtitleFixOverlap" class="btn btn-ghost btn-xs" style="flex:1;">自动修复重叠</button>
+                        </div>
+                        <textarea id="subtitleEditorText" class="batch-textarea" rows="8" placeholder="0.00 --> 2.40 | SPEAKER_01 | 这里是第一句字幕"></textarea>
+                        <div style="display:flex; gap:8px; margin-top:8px;">
+                            <button id="btnSubtitleEditorLoad" class="btn btn-ghost btn-xs" style="flex:1;">加载当前字幕</button>
+                            <button id="btnSubtitleEditorMergeShort" class="btn btn-ghost btn-xs" style="flex:1;">合并短句</button>
+                            <button id="btnSubtitleEditorReflow" class="btn btn-ghost btn-xs" style="flex:1;">重排断句</button>
+                            <button id="btnSubtitleEditorSave" class="btn btn-accent btn-xs" style="flex:1;">保存到时间轴</button>
+                        </div>
+                        <div style="display:flex; gap:8px; margin-top:8px;">
+                            <button id="btnSubtitleQcPreview" class="btn btn-ghost btn-xs" style="flex:1;">质检预览</button>
+                            <button id="btnSubtitleQcApplySave" class="btn btn-ghost btn-xs" style="flex:1;">一键修复并保存</button>
+                            <button id="btnSubtitleQcUndo" class="btn btn-ghost btn-xs" style="flex:1;">撤销本次修复</button>
+                        </div>
+                        <div id="subtitleQcReport" class="ducking-results" style="margin-top:8px;"><p class="text-muted">暂无质检报告</p></div>
+                        <div id="subtitleQcDiff" class="ducking-results" style="margin-top:8px;">
+                            <p class="text-muted">暂无修复差异</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="panel-section">
+                    <h3 class="section-title" style="font-size:13px">时长建议</h3>
+                    <div class="form-group">
+                        <label for="pacingMode">节奏模式</label>
+                        <select id="pacingMode" class="select-field">
+                            <option value="conservative">Conservative</option>
+                            <option value="balanced" selected>Balanced</option>
+                            <option value="aggressive">Aggressive</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; gap:8px; margin-bottom:8px;">
+                        <button id="btnPacingPreview" class="btn btn-ghost btn-sm" style="flex:1;">预览建议</button>
+                        <button id="btnPacingApply" class="btn btn-accent btn-sm" style="flex:1;">应用勾选</button>
+                    </div>
+                    <div style="display:flex; gap:8px; margin-bottom:8px;">
+                        <button id="btnTtsFitPreview" class="btn btn-ghost btn-sm" style="flex:1;">按配音校准</button>
+                        <button id="btnTtsFitApply" class="btn btn-ghost btn-sm" style="flex:1;">应用配音校准</button>
+                    </div>
+                    <div id="pacingResults" class="pacing-results"><p class="text-muted">暂无时长建议</p></div>
+                </section>
+
+                <section class="panel-section">
+                    <h3 class="section-title" style="font-size:13px">BGM Ducking</h3>
+                    <div class="form-group" style="display:flex; align-items:center; justify-content:space-between;">
+                        <label for="duckingEnabled" style="margin-bottom:0;">启用自动压低</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="duckingEnabled">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div id="duckingOptions">
+                        <div style="display:flex; gap:8px;">
+                            <div class="form-group" style="flex:1;"><label for="duckingDb">压低(dB)</label><input type="number" id="duckingDb" class="input-field" min="-40" max="0" step="1" value="-12"></div>
+                            <div class="form-group" style="flex:1;"><label for="duckingThreshold">阈值(dB)</label><input type="number" id="duckingThreshold" class="input-field" min="-80" max="0" step="1" value="-28"></div>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <div class="form-group" style="flex:1;"><label for="duckingAttack">Attack(ms)</label><input type="number" id="duckingAttack" class="input-field" min="1" max="5000" step="10" value="120"></div>
+                            <div class="form-group" style="flex:1;"><label for="duckingRelease">Release(ms)</label><input type="number" id="duckingRelease" class="input-field" min="1" max="10000" step="10" value="250"></div>
+                        </div>
+                        <div class="form-group"><label for="duckingRatio">压缩比</label><input type="number" id="duckingRatio" class="input-field" min="1" max="20" step="0.5" value="6"></div>
+                    </div>
+                    <p id="duckingHint" class="text-muted" style="font-size:12px; margin-bottom:8px;">提示：仅在已上传 BGM 时 Ducking 才会生效。</p>
+                    <div style="display:flex; gap:8px; margin-bottom:8px;">
+                        <button id="btnDuckingPreview" class="btn btn-ghost btn-sm" style="flex:1;">预览</button>
+                        <button id="btnDuckingApply" class="btn btn-accent btn-sm" style="flex:1;">应用</button>
+                    </div>
+                    <div id="duckingResults" class="ducking-results"><p class="text-muted">暂无 ducking 预览</p></div>
+                </section>
+
+                <section class="panel-section">
+                    <h3 class="section-title" style="font-size:13px">自动质检报告</h3>
+                    <div id="qualityReport" class="ducking-results"><p class="text-muted">生成后自动输出质检结果</p></div>
+                </section>
+            </aside>
+        </main>
+    </div>
+
+    <div id="batchModal" class="modal-overlay" style="display:none">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3>批量导入分镜</h3>
+                <button id="btnCloseBatch" class="btn btn-ghost btn-xs">×</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-hint">粘贴分镜文本和解说词，系统将自动解析时间段并匹配图片。支持附加参数：`mode=i2v`、`motion=subject_breathing`、`prompt=封面苏醒感`、`kb=zoom_in_center`、`transition=fade`、`td=0.8`。</p>
+                <textarea id="batchText" class="batch-textarea" rows="14" placeholder="示例：
+0-5s    封面大字卡片    OpenClaw 爆火，我们更安全吗？    mode=i2v    motion=subject_breathing    prompt=封面苏醒感，主体微动
+5-12s   openclaw_02_compare_1772933345528    一人一台电脑，跑通一条龙    mode=i2v    motion=dramatic_parallax    transition=slideup
+12-18s  图 08 热点场景   自动生成工作简报    mode=static    kb=zoom_in_center"></textarea>
+                <div class="form-group" style="margin-top:12px">
+                    <label>图片搜索目录（每行一个本地路径）</label>
+                    <textarea id="batchImageDirs" class="batch-textarea" rows="3" placeholder="D:\\images\\topicA\nE:\\素材\\openclaw"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btnCancelBatch" class="btn btn-ghost">取消</button>
+                <button id="btnSubmitBatch" class="btn btn-accent">解析并导入</button>
+            </div>
+        </div>
+    </div>
+
+    <template id="sceneTemplate">
+        <div class="scene-card" data-scene-index=""></div>
+    </template>
+
+    <div id="toastStack" class="toast-stack"></div>
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

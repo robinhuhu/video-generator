@@ -1,0 +1,12 @@
+0-7s  01-cover.png  开场：这是一篇 OpenClaw 技术术语图解，先建立整体认知框架。
+7-14s  02-comparison.png  对比认知：普通聊天 AI 与 Agent 框架的差异，核心在是否可执行任务闭环。
+14-21s  03-workspace.png  Workspace 是长期上下文载体，关键规则与信息要文件化沉淀。
+21-28s  04-relationships.png  角色关系：SOUL、USER、IDENTITY、AGENTS 分别定义职责、对象和边界。
+28-35s  05-system-prompt.png  System Prompt 由规则、工具、记忆和环境信息拼装，直接影响输出质量。
+35-42s  06-flowchart.png  执行链路：理解任务、调用工具、写入记忆、反馈结果，形成迭代闭环。
+42-49s  07-multi-agent.png  多智能体协作原则：先隔离角色，再共享必要上下文，避免记忆污染。
+49-56s  08-scene-openclaw-trend.png  生态趋势：OpenClaw 类框架正在从“会聊”走向“能落地执行”。
+56-63s  09-framework-ecosystem.png  能力结构：Tool、Skill、MCP 分层组合，决定系统扩展上限。
+63-70s  10-flowchart-ai-spiral.png  增长路径：通过持续记录与复盘，让模型行为逐步贴合真实工作流。
+70-77s  11-comparison-opportunity-risk.png  风险与机会并存：效率提升同时要控制权限、注入攻击和误操作。
+77-84s  12-flowchart-survival-path.png  结尾：先把文件体系跑顺，再扩展自动化模块，才能稳定产出结果。

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>广西山火强度图说明</title>
+  <style>
+    :root {
+      --paper-width: 210mm;
+      --paper-padding: 22mm;
+      --text: #222;
+      --muted: #666;
+      --line: #d9d9d9;
+      --accent: #234a8a;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #eef1f5;
+      color: var(--text);
+      font-family: "SimSun", "Songti SC", "Microsoft YaHei", serif;
+      line-height: 1.75;
+    }
+
+    .page {
+      width: var(--paper-width);
+      min-height: 297mm;
+      margin: 16px auto;
+      padding: var(--paper-padding);
+      background: #fff;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
+    }
+
+    .title {
+      text-align: center;
+      font-size: 22pt;
+      font-weight: 700;
+      margin: 0 0 10mm;
+      letter-spacing: 1px;
+    }
+
+    .intro {
+      color: var(--muted);
+      font-size: 10.5pt;
+      margin-bottom: 6mm;
+      text-align: justify;
+    }
+
+    h2 {
+      font-size: 14pt;
+      color: var(--accent);
+      margin: 7mm 0 3mm;
+      padding-bottom: 2mm;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h3 {
+      font-size: 11.5pt;
+      margin: 4mm 0 2mm;
+    }
+
+    p {
+      margin: 0 0 3mm;
+      font-size: 10.5pt;
+      text-align: justify;
+      text-indent: 2em;
+    }
+
+    ul {
+      margin: 0 0 3mm 1.4em;
+      padding: 0;
+      font-size: 10.5pt;
+    }
+
+    li {
+      margin: 1.2mm 0;
+    }
+
+    .formula {
+      margin: 3mm 0;
+      padding: 3mm 4mm;
+      border: 1px solid var(--line);
+      background: #fafafa;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 10pt;
+    }
+
+    .note {
+      margin-top: 6mm;
+      padding: 4mm 5mm;
+      border-left: 4px solid var(--accent);
+      background: #f7faff;
+      font-size: 10pt;
+      color: #333;
+    }
+
+    @page {
+      size: A4;
+      margin: 18mm;
+    }
+
+    @media print {
+      body {
+        background: #fff;
+      }
+
+      .page {
+        width: auto;
+        min-height: auto;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1 class="title">广西山火强度图说明</h1>
+
+    <div class="intro">
+      本说明对应《广西山火强度综合计算表_最大值比例版_GBT天气.xlsx》及其山火强度图，主要用于解释图中综合指标构成、赋分逻辑、颜色分级及文字含义，便于在汇报、附件说明和成果交流中统一口径。
+    </div>
+
+    <h2>一、指标构成与数据来源</h2>
+
+    <p>本图的综合山火强度由五类指标共同构成，分别为：可燃物载量、天气、火点、历史跳闸数据和山火事件数量。这五类指标分别从自然环境条件、气象致灾条件、火源活动水平以及历史影响情况等不同角度反映各地市山火风险强弱。</p>
+
+    <h3>1. 可燃物载量</h3>
+    <p>可燃物载量采用地市范围内的可燃物载量栅格统计结果，提取各地市代表值作为该市基础燃烧条件指标。该指标反映植被可燃物丰度、连续性及潜在蔓延能力，是山火强度分析中的基础环境因子。</p>
+
+    <h3>2. 天气</h3>
+    <p>天气指标采用 GB/T 36743-2018《森林火险气象等级》的核心思路构建。所用气象数据来源于 Open-Meteo Historical Weather API，基于逐小时气象数据汇总得到逐日指标，再识别高火险天数。纳入计算的核心气象因子包括：</p>
+    <ul>
+      <li>日最高气温</li>
+      <li>日最小相对湿度</li>
+      <li>日最大风速</li>
+      <li>24 小时降水量</li>
+      <li>连续无雨日数</li>
+    </ul>
+    <p>在上述因子基础上构建日火险指数，并将达到 4 级（高）及以上等级的日期认定为高火险天。图中天气项采用各地市 2023—2025 年高火险天数统计结果作为风险表征。</p>
+
+    <h3>3. 火点</h3>
+    <p>火点指标采用关键重要线路周边火点数量统计结果，反映重点区域火源活动频度及热点暴露程度，体现输电通道周边受火情影响的扰动水平。</p>
+
+    <h3>4. 历史跳闸数据</h3>
+    <p>历史跳闸数据采用近三年山火引发线路跳闸统计结果，反映山火对电网运行造成的历史影响强度，是评价电网风险暴露的重要指标。</p>
+
+    <h3>5. 山火事件数量</h3>
+    <p>山火事件数量采用近三年森林草原火灾、山火事件统计结果，反映各地市历史火灾活动水平与事件发生频率。</p>
+
+    <h2>二、计算口径与权重逻辑</h2>
+
+    <h3>1. 三年平均口径</h3>
+    <p>为降低单一年份异常波动对结果的影响，涉及次数类或事件类的数据均按 2023—2025 年三年平均值进行计算或折算后纳入综合评价。该口径主要适用于高火险天数、火点数量、历史跳闸次数以及山火事件数量等指标。</p>
+
+    <h3>2. 权重结构</h3>
+    <p>综合评价将五项指标划分为两大类：自然环境因子（可燃物载量、天气）以及风险活动与影响因子（火点、历史跳闸、山火事件）。总体占比采用以下关系：</p>
+
+    <div class="formula">a + b : c + d + e = 6 : 4</div>
+
+    <p>即，可燃物载量与天气两项合计占 60%，火点、历史跳闸和山火事件三项合计占 40%。这种设置体现了“自然条件决定易燃易蔓延基础，活动与历史影响决定现实风险暴露”的综合思路。</p>
+
+    <h3>3. 赋分方式</h3>
+    <p>各单项采用“最大值比例归一化”的方式进行赋分，即将某一指标中数值最高的地市作为 100 分基准，其余地市按比例折算，公式如下：</p>
+
+    <div class="formula">单项得分 = 该地市该项值 / 该项最大值 × 100</div>
+
+    <p>各单项得分按既定权重加权求和后，得到各地市最终山火强度得分。</p>
+
+    <h2>三、图中颜色与文字说明</h2>
+
+    <h3>1. 颜色分级说明</h3>
+    <p>图中颜色用于表示不同山火强度等级，颜色由冷到暖表示风险由低到高，具体分级如下：</p>
+    <ul>
+      <li>红色：高强度</li>
+      <li>橙色：较高强度</li>
+      <li>黄色：中等强度</li>
+      <li>蓝色：低强度</li>
+    </ul>
+    <p>图中采用四级分档，便于直观比较广西各地市山火风险差异和空间集聚特征。</p>
+
+    <h3>2. 图中文字说明</h3>
+    <p>图中每个地市内部标注的数值为该地市综合山火强度得分；右侧同步列出强度排名与等级，便于快速识别高风险区域。该图适用于广西各地市山火风险对比分析、电网山火防控重点区域识别，以及防山火资源布设和预警研判辅助。</p>
+
+    <div class="note">
+      说明：得分越高，表示该地市在可燃物条件、天气火险、高火险天气持续性、火点活动、历史跳闸与山火事件等方面的综合风险越高，应在监测预警、巡视管控和防灭火资源投入上给予更多关注。
+    </div>
+  </main>
+</body>
+</html>

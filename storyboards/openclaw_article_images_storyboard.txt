@@ -1,0 +1,12 @@
+0-6s  openclaw_img_01.png  开场：这篇内容带你快速看懂 OpenClaw 中最关键的名词体系和协作方式。
+6-13s  openclaw_img_01.png  第一部分，先说人话：OpenClaw 不只是会聊天，而是能执行任务的 Agent 工作系统。
+13-20s  openclaw_img_01.png  第二部分，用三十秒速查表建立全局认知：Agent、Model、Provider、Channel、Binding 各司其职。
+20-27s  openclaw_img_01.png  第三部分，Workspace 是长期上下文的核心，文件化记忆让能力可持续复用。
+27-34s  openclaw_img_01.png  第四部分，SOUL、USER、IDENTITY、AGENTS 定义人格、用户画像、身份和操作边界。
+34-41s  openclaw_img_01.png  第五部分，记忆分层很关键：每日日志记录过程，MEMORY 沉淀规则，shared-context 负责团队共享。
+41-48s  openclaw_img_01.png  第六部分，Tool 是原子动作，Skill 是任务封装，MCP 是连接外部系统的标准接口。
+48-55s  openclaw_img_01.png  第七部分，System Prompt 会拼装规则、工具、记忆与上下文，所以模型表现会越来越贴近你的风格。
+55-62s  openclaw_img_01.png  第八部分，Hook 负责动态注入实时信息，适合时间、状态、环境等需要即时更新的场景。
+62-69s  openclaw_img_01.png  第九部分，Channel 与 Binding 解决消息路由，确保不同角色收到正确任务。
+69-76s  openclaw_img_01.png  第十部分，多智能体协作要先做隔离再做共享，先跑通单 Agent 再扩展最稳妥。
+76-84s  openclaw_img_01.png  结尾：先搭好 SOUL、USER、AGENTS 三件套，再逐步引入 Skill、Hook 与多 Agent，成功率会更高。

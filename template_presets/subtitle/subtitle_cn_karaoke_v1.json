@@ -1,0 +1,24 @@
+{
+  "id": "subtitle_cn_karaoke_v1",
+  "name": "CN Karaoke Clean",
+  "type": "subtitle",
+  "version": 1,
+  "tags": [
+    "cn",
+    "karaoke",
+    "clean"
+  ],
+  "base_template_id": null,
+  "config": {
+    "font_name": "Microsoft YaHei",
+    "font_size": 56,
+    "margin_l": 40,
+    "margin_r": 40,
+    "margin_v": 180,
+    "max_chars_per_line": 14,
+    "karaoke_mode": true
+  },
+  "enabled": true,
+  "created_at": "2026-03-15T10:01:12.594276",
+  "updated_at": "2026-03-15T10:01:12.594276"
+}

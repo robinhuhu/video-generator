@@ -1,0 +1,77 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual env
+.venv/
+venv/
+env/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local tool state
+.codex/
+.codex-tmp/
+
+# Runtime temp/cache
+tmp/
+temp_tts/
+temp_tts_diag/
+temp_storyboard_*.txt
+tmp_*.*
+*.log
+
+# Project runtime outputs (keep code, ignore generated assets)
+projects/**/audio/
+projects/**/images/
+projects/**/i2v/
+projects/**/output/
+projects/**/renders/
+projects/**/cache/
+projects/
+
+# Media outputs and large binaries
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.aac
+
+# Data/docs artifacts not needed for source sharing
+*.xlsx
+*.xls
+*.pptx
+*.docx
+*.csv
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+~$*
+
+# Keep curated resource metadata docs only
+resource/songs/*.mp3
+resource/songs/*.webm
+resource/songs/*.part
+resource/fonts/*.ttf
+resource/fonts/*.ttc
+resource/fonts/*.otf
+
+# Bundled ffmpeg binaries/docs
+bin/
+app.py.bak

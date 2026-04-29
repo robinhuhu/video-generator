@@ -1,0 +1,212 @@
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Microsoft YaHei", sans-serif;
+    background: #eef3f8;
+    color: #22303f;
+}
+.app {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    min-height: 100vh;
+}
+.sidebar {
+    padding: 24px;
+    background: #f8fbff;
+    border-right: 1px solid #d8e3ee;
+    overflow-y: auto;
+}
+h1 {
+    margin: 0 0 16px;
+    font-size: 24px;
+}
+.panel {
+    background: #fff;
+    border: 1px solid #d8e3ee;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+.panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+.panel-actions {
+    display: flex;
+    gap: 8px;
+}
+.panel-head h2 {
+    margin: 0;
+    font-size: 16px;
+}
+label {
+    display: block;
+    margin: 10px 0 6px;
+    font-size: 13px;
+    color: #5c6b79;
+}
+input, select, textarea, button {
+    font: inherit;
+}
+input, select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #cfdce8;
+    border-radius: 10px;
+    background: #fff;
+}
+textarea {
+    min-height: 84px;
+    resize: vertical;
+}
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.annotation {
+    border: 1px solid #d8e3ee;
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 10px;
+    background: #fbfdff;
+}
+.annotation-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+.annotation-head strong {
+    font-size: 14px;
+}
+button {
+    border: none;
+    border-radius: 10px;
+    padding: 10px 14px;
+    background: #e7eef6;
+    color: #243242;
+    cursor: pointer;
+}
+button.primary {
+    width: 100%;
+    background: #2676ff;
+    color: #fff;
+    font-weight: 700;
+    padding: 14px;
+}
+.status {
+    min-height: 20px;
+    margin: 12px 0 0;
+    font-size: 13px;
+    color: #5c6b79;
+}
+.preview {
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+.preview-card {
+    background: #fff;
+    border: 1px solid #d8e3ee;
+    border-radius: 20px;
+    padding: 18px;
+    min-height: calc(100vh - 48px);
+}
+.preview-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+.preview-tip {
+    font-size: 12px;
+    color: #6f7e8c;
+}
+.stage-wrap {
+    background:
+        linear-gradient(180deg, rgba(245, 249, 253, 0.92), rgba(235, 242, 249, 0.92)),
+        linear-gradient(90deg, rgba(38, 118, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(rgba(38, 118, 255, 0.04) 1px, transparent 1px);
+    background-size: auto, 32px 32px, 32px 32px;
+    border: 1px solid #d8e3ee;
+    border-radius: 16px;
+    padding: 16px;
+}
+.layout-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #fefefe, #edf4fb);
+    overflow: hidden;
+}
+.layout-stage::before {
+    content: "1600 × 900 布局区";
+    position: absolute;
+    right: 14px;
+    top: 12px;
+    font-size: 12px;
+    color: #7b8a98;
+}
+.stage-map-box {
+    position: absolute;
+    border: 2px dashed #8fb5d2;
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(214, 234, 248, 0.75), rgba(198, 225, 243, 0.65));
+    color: #54748d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 600;
+}
+.stage-annotation {
+    position: absolute;
+    min-height: 48px;
+    padding: 10px 12px;
+    border: 2px solid #4fa3ff;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.96);
+    cursor: grab;
+    user-select: none;
+}
+.stage-annotation:active {
+    cursor: grabbing;
+}
+.stage-annotation-title {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+.stage-annotation-line {
+    font-size: 12px;
+    color: #5f6d79;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.result-card {
+    min-height: 320px;
+}
+#previewImage {
+    width: 100%;
+    display: block;
+    border-radius: 14px;
+    background: #f4f7fb;
+}
+body.dragging {
+    cursor: grabbing;
+}
+@media (max-width: 960px) {
+    .app {
+        grid-template-columns: 1fr;
+    }
+    .sidebar {
+        border-right: none;
+        border-bottom: 1px solid #d8e3ee;
+    }
+}

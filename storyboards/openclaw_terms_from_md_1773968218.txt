@@ -1,0 +1,14 @@
+0-6s  openclaw_tech_terms_01_cover_1773327502993.png  ??????? OpenClaw ?????????????????????????
+6-13s  openclaw_tech_terms_01_cover_1773327502993.png  ?1???先把话说人话：OpenClaw 到底是什么？??普通聊天 AI = 大脑 + 嘴。它会回答、会写作，但通常“说完就结束”。 OpenClaw 这类 Agent 框架 = 大脑?
+13-20s  openclaw_tech_terms_02_comparison_1773327829429.png  ?2???30 秒速查表：这些词你一定会遇到??---
+20-27s  openclaw_tech_terms_03_workspace_1773328081866.png  ?3???Workspace（工作区）：你的“文件系统式”护城河??OpenClaw 的一个核心思路是：把“长期可复用的上下文”落在文件里，而不是只停留在聊天记录里。 你可以把 Wor?
+27-34s  openclaw_tech_terms_04_relationships_1773328381295.png  ?4???记忆系统：MEMORY、日志与共享上下文怎么分工？??OpenClaw 里常见的“记忆”不是一个玄学开关，而是一套分层文件： 你可以用一句话判断写哪： ---
+34-41s  openclaw_tech_terms_05_system_prompt_1773328637745.png  ?5???Tool、Skill、MCP：谁是“手脚”，谁是“技能包”？??很多人会把 Skill 当成“提示词集合”，但在 Agent 体系里它更像“可调用的能力模块”。 Tool（工?
+41-48s  openclaw_tech_terms_06_execution_flow_retry_1773329251427.png  ?6???System Prompt（系统提示词）：为什么 OpenClaw 会“越用越像你”？??在 OpenClaw 里，模型看到的不只是你这一句话，而是一整包拼装好的“工作说明”?
+48-55s  openclaw_tech_terms_07_multi_agent_1773328943103.png  ?7???Hook（钩子/注入）：把“实时信息”塞进上下文??如果 Workspace 是“静态文件”，那 Hook 就是“动态注入”： 常见的思路是： 你会看到的 3 个常见 Hoo?
+55-62s  openclaw_tech_terms_01_cover_1773327502993.png  ?8???Channel、Binding：消息如何“路由”到正确的 Agent？??当你用飞书/Telegram/Discord 跟 OpenClaw 对话时，系统需要两件事： 1. ?
+62-68s  openclaw_tech_terms_02_comparison_1773327829429.png  ?9???Protocol（交互协议）：Silent Reply、Heartbeat、Reply Tag 是干嘛的？??你可能会在一些教程里看到这些看似“怪怪的”词，它们本质是让系统更?
+68-74s  openclaw_tech_terms_03_workspace_1773328081866.png  ?10???Multi-Agent（多智能体）：为什么要给每个角色单独 Workspace？??多智能体的本质是“分工”，而分工的底座是“隔离”： 一个很实用的经验是： ---
+74-80s  openclaw_tech_terms_04_relationships_1773328381295.png  ?11???加餐：你会在 OpenClaw 生态里反复遇到的 6 个 AI 术语??如果你经常看到这些词，记住这 6 句人话就够了： ---
+80-86s  openclaw_tech_terms_05_system_prompt_1773328637745.png  ?12???结尾：从哪开始最不容易走偏？??如果你只做 3 件事，OpenClaw 就会从“高级聊天框”变成“能干活的员工”： 1. 写好三件套：SOUL.md + USER.md +?
+86-92s  openclaw_tech_terms_07_multi_agent_1773328943103.png  ?????????????????????????????????

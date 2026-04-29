@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>广西分区图工具</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app">
+        <aside class="sidebar">
+            <h1>广西分区图工具</h1>
+            <div class="panel">
+                <label>地图 JS 路径</label>
+                <input id="mapPath" value="E:\\2026\\guangxi.js">
+                <label>标题</label>
+                <input id="title" value="广西区域画像">
+                <label>副标题</label>
+                <input id="subtitle" placeholder="例如：春节保供示意图">
+                <div class="grid">
+                    <div>
+                        <label>地图 X</label>
+                        <input id="mapX" type="number" value="260">
+                    </div>
+                    <div>
+                        <label>地图 Y</label>
+                        <input id="mapY" type="number" value="160">
+                    </div>
+                    <div>
+                        <label>地图宽</label>
+                        <input id="mapWidth" type="number" value="700">
+                    </div>
+                    <div>
+                        <label>地图高</label>
+                        <input id="mapHeight" type="number" value="480">
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h2>说明框</h2>
+                    <div class="panel-actions">
+                        <button id="autoLayout" type="button">一键排版</button>
+                        <button id="addAnnotation" type="button">添加</button>
+                    </div>
+                </div>
+                <div id="annotationList"></div>
+            </div>
+
+            <button id="generateBtn" class="primary" type="button">生成图片</button>
+            <p id="status" class="status"></p>
+        </aside>
+
+        <main class="preview">
+            <div class="preview-card">
+                <div class="preview-head">
+                    <span>布局编辑</span>
+                    <span class="preview-tip">拖动说明框即可修改 X/Y</span>
+                </div>
+                <div class="stage-wrap">
+                    <div id="layoutStage" class="layout-stage">
+                        <div id="stageMapBox" class="stage-map-box">地图区域</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="preview-card result-card">
+                <div class="preview-head">
+                    <span>生成结果</span>
+                    <a id="downloadLink" href="#" target="_blank" style="display:none;">打开图片</a>
+                </div>
+                <img id="previewImage" alt="预览图">
+            </div>
+        </main>
+    </div>
+    <script src="/static/app.js"></script>
+</body>
+</html>

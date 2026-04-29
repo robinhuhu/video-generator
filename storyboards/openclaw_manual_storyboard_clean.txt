@@ -1,0 +1,14 @@
+0-6s  openclaw_tech_terms_01_cover_1773327502993.png  开场：这是一篇 OpenClaw 技术术语图解，接下来用图文结合方式快速讲清核心概念。
+6-13s  openclaw_tech_terms_01_cover_1773327502993.png  第一部分，先把话说人话：OpenClaw 不只是会聊天，更是能执行任务、读写文件、持续协作的 Agent 框架。
+13-20s  openclaw_tech_terms_02_comparison_1773327829429.png  第二部分，30 秒速查表：Agent、Model、Provider、Channel、Binding 这些关键词先建立全局认知。
+20-27s  openclaw_tech_terms_03_workspace_1773328081866.png  第三部分，Workspace 是文件系统式的工作台，把长期上下文沉淀到文件，而不是只停留在聊天记录里。
+27-34s  openclaw_tech_terms_04_relationships_1773328381295.png  第四部分，记忆系统分层：每日日志记录过程，MEMORY 沉淀长期规则，shared-context 负责团队共享。
+34-41s  openclaw_tech_terms_05_system_prompt_1773328637745.png  第五部分，Tool 是原子能力，Skill 是任务封装，MCP 是连接外部系统的统一接口。
+41-48s  openclaw_tech_terms_06_execution_flow_retry_1773329251427.png  第六部分，System Prompt 会拼装规则、工具、记忆和上下文，所以模型会越来越贴合你的工作方式。
+48-55s  openclaw_tech_terms_07_multi_agent_1773328943103.png  第七部分，Hook 用于动态注入实时信息，适合时间、状态、环境等按条件变化的上下文。
+55-62s  openclaw_tech_terms_01_cover_1773327502993.png  第八部分，Channel 和 Binding 解决消息路由问题，确保不同平台消息进入正确的 Agent。
+62-68s  openclaw_tech_terms_02_comparison_1773327829429.png  第九部分，Protocol 机制用于稳定性：例如静默回复、心跳检测和回复标签，帮助系统监控与自动化。
+68-74s  openclaw_tech_terms_03_workspace_1773328081866.png  第十部分，多智能体协作要先隔离再共享，每个角色独立记忆，必要信息通过 shared-context 对齐。
+74-80s  openclaw_tech_terms_04_relationships_1773328381295.png  第十一部分，加餐术语：Token、Embedding、向量检索、SQLite、提示注入、最小权限。
+80-86s  openclaw_tech_terms_05_system_prompt_1773328637745.png  第十二部分，落地建议：先写好 SOUL、USER、AGENTS 三件套，再逐步引入 Skill、Hook 和多 Agent。
+86-92s  openclaw_tech_terms_07_multi_agent_1773328943103.png  结尾总结：先把文件体系跑顺，再扩展能力模块，OpenClaw 才能从聊天助手升级为可执行的工作系统。

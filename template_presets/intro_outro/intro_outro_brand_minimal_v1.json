@@ -1,0 +1,24 @@
+{
+  "id": "intro_outro_brand_minimal_v1",
+  "name": "Brand Minimal",
+  "type": "intro_outro",
+  "version": 1,
+  "tags": [
+    "brand",
+    "minimal"
+  ],
+  "base_template_id": null,
+  "config": {
+    "intro": {
+      "enabled": true,
+      "duration_sec": 2.0
+    },
+    "outro": {
+      "enabled": true,
+      "duration_sec": 2.5
+    }
+  },
+  "enabled": true,
+  "created_at": "2026-03-15T10:01:12.594276",
+  "updated_at": "2026-03-15T10:01:12.594276"
+}
