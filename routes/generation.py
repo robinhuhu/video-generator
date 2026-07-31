@@ -673,7 +673,7 @@ def suggest_partial_render(project_id):
 
 
 @generation_bp.route("/api/projects/<project_id>/generate", methods=["POST"])
-def generate_video(project_id):
+def generate_video(project_id, req=None):
     """鍚姩瑙嗛鐢熸垚浠诲姟"""
     config = pm.get_project(project_id)
     if not config:
@@ -683,7 +683,7 @@ def generate_video(project_id):
     if not scenes:
         return jsonify({"error": "Please add at least one scene"}), 400
 
-    req = request.get_json(silent=True) or {}
+    req = req if isinstance(req, dict) else (request.get_json(silent=True) or {})
     config["enable_subtitles"] = req.get("enable_subtitles", True)
     config["font_size"] = max(24, min(96, int(req.get("font_size", config.get("font_size", 56)) or 56)))
     config["margin_l"] = max(20, min(180, int(req.get("margin_l", config.get("margin_l", 40)) or 40)))
@@ -701,6 +701,9 @@ def generate_video(project_id):
     config["creator_username"] = sanitize_text(req.get("creator_username", config.get("creator_username", "")))
     config["render_profile"] = normalize_render_profile(req.get("render_profile") or config.get("render_profile"))
     config["subtitle_char_limit"] = int(req.get("subtitle_char_limit", config.get("subtitle_char_limit", 56)) or 56)
+    output_variant = sanitize_text(req.get("output_variant", "default")).strip().lower()
+    if output_variant not in {"default", "story_preview", "story_final"}:
+        return jsonify({"error": "Unsupported output_variant"}), 400
     partial_render_mode = sanitize_text(req.get("partial_render_mode", "auto")).strip().lower()
     if partial_render_mode not in {"auto", "force_partial", "force_full"}:
         partial_render_mode = "auto"
@@ -797,6 +800,7 @@ def generate_video(project_id):
         "has_previous_quality_report": bool(os.path.isfile(pm.get_previous_quality_report_path(project_id))),
         "cancel_requested": False,
         "queue_position": None,
+        "output_variant": output_variant,
     }
 
     # 鍦ㄥ悗鍙扮嚎绋嬩腑鎵ц鐢熸垚
@@ -809,6 +813,8 @@ def generate_video(project_id):
             "partial_render_selected_only": partial_render_selected_only,
             "selected_scene_indices": selected_scene_indices,
             "partial_render_fallback_reason": partial_render_fallback_reason,
+            "output_variant": output_variant,
+            "include_uploaded_voiceover": bool(req.get("include_uploaded_voiceover", True)),
         },
     )
     generation_status[project_id]["queue_position"] = queue_pos

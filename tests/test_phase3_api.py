@@ -32,6 +32,12 @@ def client_with_isolated_storage(tmp_path, monkeypatch):
         "routes.timeline",
         "routes.templates",
         "routes.utils",
+        "routes.story_video",
+        "routes.story_images",
+        "routes.story_image_editor",
+        "routes.story_render",
+        "routes.story_audio",
+        "routes.story_publish",
     ]:
         mod = importlib.import_module(mod_name)
         monkeypatch.setattr(mod, "pm", new_pm)

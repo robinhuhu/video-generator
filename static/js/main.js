@@ -37,6 +37,11 @@ let subtitleDiffRows = [];
 let subtitleDiffConfirmed = new Set();
 let subtitleDiffShowPendingOnly = false;
 let subtitleDiffPersistTimer = null;
+let storyVideoConfig = null;
+let storyboardDraft = [];
+let storyStylePresets = [];
+let storyImageProviders = [];
+let storyImageUploadSceneId = '';
 const I2V_MOTION_PRESETS = [
     ['slow_push', '缓慢推进'],
     ['slow_pull', '缓慢拉远'],
@@ -66,6 +71,60 @@ const bgmLibrarySelect = $('#bgmLibrarySelect');
 const btnApplyLibraryBgm = $('#btnApplyLibraryBgm');
 const sceneListEl = $('#sceneList');
 const btnAddScene = $('#btnAddScene');
+const storyTitle = $('#storyTitle');
+const storyStyle = $('#storyStyle');
+const storyTargetDuration = $('#storyTargetDuration');
+const storyCopy = $('#storyCopy');
+const storyCustomStyle = $('#storyCustomStyle');
+const storyNegativePrompt = $('#storyNegativePrompt');
+const storyCharacterProfiles = $('#storyCharacterProfiles');
+const storyReferenceAssetIds = $('#storyReferenceAssetIds');
+const btnPlanStoryboard = $('#btnPlanStoryboard');
+const btnApplyStoryboard = $('#btnApplyStoryboard');
+const storyboardDraftList = $('#storyboardDraftList');
+const storyPlanStatus = $('#storyPlanStatus');
+const storyImageProvider = $('#storyImageProvider');
+const storyImageCandidateCount = $('#storyImageCandidateCount');
+const storyImageEndpoint = $('#storyImageEndpoint');
+const storyImageApiKey = $('#storyImageApiKey');
+const storyImageModel = $('#storyImageModel');
+const storyImageQuality = $('#storyImageQuality');
+const storyRemoteProviderFields = $('#storyRemoteProviderFields');
+const btnGenerateStoryImages = $('#btnGenerateStoryImages');
+const storyImageStatus = $('#storyImageStatus');
+const storyImageCandidateList = $('#storyImageCandidateList');
+const storySceneImageUpload = $('#storySceneImageUpload');
+const btnRenderStoryPreview = $('#btnRenderStoryPreview');
+const btnRenderStoryFinal = $('#btnRenderStoryFinal');
+const storyRenderVoiceover = $('#storyRenderVoiceover');
+const storyRenderCaptions = $('#storyRenderCaptions');
+const storyRenderStatus = $('#storyRenderStatus');
+const storyRenderDownload = $('#storyRenderDownload');
+const storyVoiceoverInput = $('#storyVoiceoverInput');
+const btnUploadStoryVoiceover = $('#btnUploadStoryVoiceover');
+const storyVoiceoverInfo = $('#storyVoiceoverInfo');
+const storyVoiceoverFitMode = $('#storyVoiceoverFitMode');
+const btnFitStoryVoiceover = $('#btnFitStoryVoiceover');
+const storyVoiceoverEditor = $('#storyVoiceoverEditor');
+const storyVoiceoverPlayer = $('#storyVoiceoverPlayer');
+const storyVoiceoverTrimStart = $('#storyVoiceoverTrimStart');
+const storyVoiceoverTrimEnd = $('#storyVoiceoverTrimEnd');
+const storyVoiceoverOffset = $('#storyVoiceoverOffset');
+const storyVoiceoverVolume = $('#storyVoiceoverVolume');
+const storyVoiceoverFadeIn = $('#storyVoiceoverFadeIn');
+const storyVoiceoverFadeOut = $('#storyVoiceoverFadeOut');
+const storyVoiceoverTrimStartLabel = $('#storyVoiceoverTrimStartLabel');
+const storyVoiceoverTrimEndLabel = $('#storyVoiceoverTrimEndLabel');
+const storyVoiceoverOffsetLabel = $('#storyVoiceoverOffsetLabel');
+const storyVoiceoverVolumeLabel = $('#storyVoiceoverVolumeLabel');
+const storyVoiceoverFadeInLabel = $('#storyVoiceoverFadeInLabel');
+const storyVoiceoverFadeOutLabel = $('#storyVoiceoverFadeOutLabel');
+const storyVoiceoverTrimStartMarker = $('#storyVoiceoverTrimStartMarker');
+const storyVoiceoverTrimEndMarker = $('#storyVoiceoverTrimEndMarker');
+const btnBuildStoryPublishPackage = $('#btnBuildStoryPublishPackage');
+const storyPublishStatus = $('#storyPublishStatus');
+const storyPublishCopy = $('#storyPublishCopy');
+const storyPublishDownload = $('#storyPublishDownload');
 const btnGenerate = $('#btnGenerate');
 const btnCancelGeneration = $('#btnCancelGeneration');
 const btnPauseQueue = $('#btnPauseQueue');
@@ -234,6 +293,8 @@ const previewArea = $('#previewArea');
 document.addEventListener('DOMContentLoaded', async () => {
     await loadResourceLibraries();
     await loadProjectPresets();
+    await loadStoryVideoMeta();
+    await loadStoryImageProviders();
     await loadProjects();
     await createNewProject();
     bindEvents();
@@ -380,12 +441,16 @@ async function createNewProject() {
     if (btnToggleABPreview) btnToggleABPreview.style.display = 'none';
     if (btnDownloadPrevious) btnDownloadPrevious.style.display = 'none';
     renderVersionCompareSummary(null, null);
+    hydrateStoryVideoConfig(data.story_video || null);
+    renderStoryImageCandidates();
+    refreshStoryRenderOutputs().catch(() => {});
 }
 
 async function loadProject(projectId) {
     const data = await api(`/api/projects/${projectId}`);
     if (!data || data.error) return;
     currentProjectId = projectId;
+    hydrateStoryVideoConfig(data.story_video || null);
     partialRenderSuggestionCache = null;
     changedSceneSuggestionSet = new Set();
     renderRenderStrategyHint();
@@ -422,6 +487,8 @@ async function loadProject(projectId) {
         // Fallback to scenes from config when render-plan is unavailable.
     }
     scenes = loadedScenes;
+    renderStoryImageCandidates();
+    refreshStoryRenderOutputs().catch(() => {});
     if (scenes.length === 0) {
         activeSceneIndex = -1;
     } else {
@@ -738,8 +805,648 @@ function getCurrentConfig() {
     };
 }
 
+// ============ Copy-to-storyboard (phase 1) ============
+async function loadStoryVideoMeta() {
+    try {
+        const data = await api('/api/story-video/meta', { silentMeta: true });
+        storyStylePresets = Array.isArray(data?.styles) ? data.styles : [];
+    } catch (e) {
+        storyStylePresets = [];
+    }
+    if (storyStyle) {
+        storyStyle.innerHTML = storyStylePresets.map((style) =>
+            `<option value="${_escAttr(style.id)}">${_esc(style.name)}</option>`
+        ).join('') || '<option value="handdrawn_diary">手绘日记漫画</option>';
+    }
+}
+
+function defaultStoryVideoConfig() {
+    return {
+        source: { title: '', copy: '', platform: 'douyin', target_duration_sec: 60, ratio: '9:16' },
+        visual: { style_preset_id: 'handdrawn_diary' },
+    };
+}
+
+function hydrateStoryVideoConfig(config) {
+    storyVideoConfig = config || defaultStoryVideoConfig();
+    const source = storyVideoConfig.source || {};
+    const visual = storyVideoConfig.visual || {};
+    if (storyTitle) storyTitle.value = source.title || '';
+    if (storyCopy) storyCopy.value = source.copy || '';
+    if (storyTargetDuration) storyTargetDuration.value = source.target_duration_sec || 60;
+    if (storyStyle) storyStyle.value = visual.style_preset_id || 'handdrawn_diary';
+    if (storyCustomStyle) storyCustomStyle.value = visual.custom_style_prompt || '';
+    if (storyNegativePrompt) storyNegativePrompt.value = visual.negative_prompt || '';
+    if (storyCharacterProfiles) storyCharacterProfiles.value = (visual.character_profiles || []).map((profile) => `${profile.name || ''}：${profile.description || profile.appearance || ''}`.replace(/：$/, '')).filter(Boolean).join('\n');
+    if (storyReferenceAssetIds) storyReferenceAssetIds.value = (visual.reference_asset_ids || []).join(', ');
+    hydrateStoryVoiceover((storyVideoConfig.audio || {}));
+    storyboardDraft = [];
+    renderStoryboardDraft();
+}
+
+function parseStoryCharacterProfiles(value) {
+    return String(value || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 8).map((line) => {
+        const parts = line.split(/[：:]/, 2);
+        return { name: String(parts[0] || '').trim(), description: String(parts[1] || '').trim() };
+    }).filter((profile) => profile.name || profile.description);
+}
+
+function hydrateStoryVoiceover(audio) {
+    const uploaded = !!audio.voiceover_path;
+    const duration = Math.max(0, Number(audio.voiceover_duration_sec || 0));
+    if (storyVoiceoverFitMode) storyVoiceoverFitMode.value = audio.fit_mode || 'keep_timing';
+    if (btnFitStoryVoiceover) btnFitStoryVoiceover.disabled = !uploaded;
+    if (storyVoiceoverInfo) {
+        storyVoiceoverInfo.textContent = uploaded
+            ? `${audio.voiceover_name || '已上传配音'} · ${Number(audio.voiceover_duration_sec || 0).toFixed(1)} 秒`
+            : '未上传，将按需使用 AI 旁白';
+    }
+    if (storyRenderVoiceover && uploaded) storyRenderVoiceover.checked = true;
+    if (storyVoiceoverEditor) storyVoiceoverEditor.hidden = !uploaded;
+    if (uploaded) {
+        const values = {
+            trimStart: Number(audio.voiceover_trim_start_sec || 0), trimEnd: Number(audio.voiceover_trim_end_sec || 0),
+            offset: Number(audio.voiceover_offset_sec || 0), volume: Number(audio.voiceover_volume ?? 1),
+            fadeIn: Number(audio.voiceover_fade_in_sec || 0), fadeOut: Number(audio.voiceover_fade_out_sec || 0),
+        };
+        if (storyVoiceoverPlayer) {
+            storyVoiceoverPlayer.src = `/api/projects/${currentProjectId}/story-video/audio/voiceover/stream`;
+            storyVoiceoverPlayer.dataset.trimEnd = String(values.trimEnd || 0);
+        }
+        [[storyVoiceoverTrimStart, values.trimStart, duration], [storyVoiceoverTrimEnd, values.trimEnd || duration, duration], [storyVoiceoverOffset, values.offset, 30], [storyVoiceoverVolume, values.volume, 2], [storyVoiceoverFadeIn, values.fadeIn, 10], [storyVoiceoverFadeOut, values.fadeOut, 10]].forEach(([input, value, max]) => {
+            if (!input) return; input.max = String(Math.max(1, max)); input.value = String(Math.max(0, Math.min(Number(value), Number(input.max))));
+        });
+        renderStoryVoiceoverLabels();
+    }
+}
+
+function renderStoryVoiceoverLabels() {
+    const start = Number(storyVoiceoverTrimStart?.value || 0), end = Number(storyVoiceoverTrimEnd?.value || 0);
+    if (storyVoiceoverTrimStartLabel) storyVoiceoverTrimStartLabel.textContent = `${start.toFixed(1)}s`;
+    if (storyVoiceoverTrimEndLabel) storyVoiceoverTrimEndLabel.textContent = `${end.toFixed(1)}s`;
+    if (storyVoiceoverOffsetLabel) storyVoiceoverOffsetLabel.textContent = `${Number(storyVoiceoverOffset?.value || 0).toFixed(1)}s`;
+    if (storyVoiceoverVolumeLabel) storyVoiceoverVolumeLabel.textContent = `${Math.round(Number(storyVoiceoverVolume?.value ?? 1) * 100)}%`;
+    if (storyVoiceoverFadeInLabel) storyVoiceoverFadeInLabel.textContent = `${Number(storyVoiceoverFadeIn?.value || 0).toFixed(1)}s`;
+    if (storyVoiceoverFadeOutLabel) storyVoiceoverFadeOutLabel.textContent = `${Number(storyVoiceoverFadeOut?.value || 0).toFixed(1)}s`;
+    const max = Math.max(1, Number(storyVoiceoverTrimStart?.max || 1));
+    if (storyVoiceoverTrimStartMarker) storyVoiceoverTrimStartMarker.style.left = `${Math.min(100, start / max * 100)}%`;
+    if (storyVoiceoverTrimEndMarker) storyVoiceoverTrimEndMarker.style.left = `${Math.min(100, end / max * 100)}%`;
+    if (storyVoiceoverPlayer) storyVoiceoverPlayer.dataset.trimEnd = String(end || 0);
+}
+
+async function uploadStoryVoiceover() {
+    const file = storyVoiceoverInput?.files?.[0];
+    if (!currentProjectId || !file) return;
+    const form = new FormData(); form.append('voiceover', file);
+    try {
+        if (storyVoiceoverInfo) storyVoiceoverInfo.textContent = '正在上传并检测时长…';
+        const response = await fetch(`/api/projects/${currentProjectId}/story-video/audio/voiceover`, { method: 'POST', body: form });
+        const data = await response.json();
+        applyServerMeta(data);
+        if (!response.ok) throw new Error(data.error || '配音上传失败');
+        storyVideoConfig = { ...(storyVideoConfig || {}), audio: data.audio };
+        hydrateStoryVoiceover(data.audio || {});
+        showToast('整段配音已上传，渲染时会替代 AI 旁白', 'success');
+    } catch (e) { showToast(e.message || '配音上传失败', 'error'); }
+    finally { if (storyVoiceoverInput) storyVoiceoverInput.value = ''; }
+}
+
+async function updateStoryVoiceoverSettings() {
+    if (!currentProjectId) return;
+    const data = await fetch(`/api/projects/${currentProjectId}/story-video/audio`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            fit_mode: storyVoiceoverFitMode?.value || 'keep_timing',
+            voiceover_trim_start_sec: Number(storyVoiceoverTrimStart?.value || 0),
+            voiceover_trim_end_sec: Number(storyVoiceoverTrimEnd?.value || 0),
+            voiceover_offset_sec: Number(storyVoiceoverOffset?.value || 0),
+            voiceover_volume: Number(storyVoiceoverVolume?.value ?? 1),
+            voiceover_fade_in_sec: Number(storyVoiceoverFadeIn?.value || 0),
+            voiceover_fade_out_sec: Number(storyVoiceoverFadeOut?.value || 0),
+        }),
+    }).then((response) => response.json());
+    if (data.error) throw new Error(data.error);
+    storyVideoConfig = { ...(storyVideoConfig || {}), audio: data.audio };
+    hydrateStoryVoiceover(data.audio || {});
+}
+
+async function fitStoryVoiceover() {
+    try {
+        await updateStoryVoiceoverSettings();
+        if (storyVoiceoverFitMode?.value !== 'fit_to_voiceover') { showToast('已设置为保持当前镜头节奏', 'success'); return; }
+        const data = await apiPost(`/api/projects/${currentProjectId}/story-video/audio/fit`, {});
+        if (data.error) throw new Error(data.error);
+        await loadProject(currentProjectId);
+        showToast(`镜头时长已适配配音（${data.timeline_duration_sec} 秒）`, 'success');
+    } catch (e) { showToast(e.message || '时长匹配失败', 'error'); }
+}
+
+function getStoryVideoPatch() {
+    return {
+        source: {
+            title: String(storyTitle?.value || '').trim(),
+            copy: String(storyCopy?.value || '').trim(),
+            target_duration_sec: Number(storyTargetDuration?.value || 60),
+        },
+        visual: {
+            style_preset_id: String(storyStyle?.value || 'handdrawn_diary'),
+            custom_style_prompt: String(storyCustomStyle?.value || '').trim(),
+            negative_prompt: String(storyNegativePrompt?.value || '').trim(),
+            character_profiles: parseStoryCharacterProfiles(storyCharacterProfiles?.value),
+            reference_asset_ids: String(storyReferenceAssetIds?.value || '').split(',').map((item) => item.trim()).filter(Boolean).slice(0, 3),
+        },
+    };
+}
+
+function updateStoryboardDraftFromInputs() {
+    if (!storyboardDraftList) return;
+    storyboardDraft.forEach((scene, index) => {
+        const card = storyboardDraftList.querySelector(`[data-story-draft-index="${index}"]`);
+        if (!card) return;
+        scene.caption = String(card.querySelector('[data-field="caption"]')?.value || '').trim();
+        scene.narration = String(card.querySelector('[data-field="narration"]')?.value || '').trim();
+        scene.visual_prompt = String(card.querySelector('[data-field="visual_prompt"]')?.value || '').trim();
+        scene.duration = Number(card.querySelector('[data-field="duration"]')?.value || 0);
+    });
+}
+
+function renderStoryboardDraft() {
+    if (!storyboardDraftList) return;
+    const hasDraft = storyboardDraft.length > 0;
+    storyboardDraftList.hidden = !hasDraft;
+    if (btnApplyStoryboard) btnApplyStoryboard.disabled = !hasDraft;
+    if (!hasDraft) {
+        storyboardDraftList.innerHTML = '';
+        if (storyPlanStatus) storyPlanStatus.textContent = '待输入文案';
+        return;
+    }
+    const total = storyboardDraft.reduce((sum, scene) => sum + (Number(scene.duration) || 0), 0);
+    if (storyPlanStatus) storyPlanStatus.textContent = `${storyboardDraft.length} 镜 · 约 ${total.toFixed(1)} 秒`;
+    storyboardDraftList.innerHTML = storyboardDraft.map((scene, index) => `
+        <article class="storyboard-draft-card" data-story-draft-index="${index}">
+            <div class="storyboard-draft-head">
+                <strong>分镜 ${index + 1}</strong>
+                <span>
+                    <button class="btn btn-ghost btn-xs" data-story-action="up" data-story-index="${index}" ${index === 0 ? 'disabled' : ''}>↑</button>
+                    <button class="btn btn-ghost btn-xs" data-story-action="down" data-story-index="${index}" ${index === storyboardDraft.length - 1 ? 'disabled' : ''}>↓</button>
+                    <button class="btn btn-ghost btn-xs" data-story-action="remove" data-story-index="${index}">×</button>
+                </span>
+            </div>
+            <div class="storyboard-draft-fields">
+                <label>画面字幕<textarea data-field="caption">${_esc(scene.caption || '')}</textarea></label>
+                <label>旁白<textarea data-field="narration">${_esc(scene.narration || '')}</textarea></label>
+                <label>时长（秒）<input data-field="duration" type="number" min="1.5" max="20" step="0.1" value="${Number(scene.duration || 0).toFixed(1)}"></label>
+            </div>
+            <label style="margin-top:8px;">图片提示词<textarea data-field="visual_prompt">${_esc(scene.visual_prompt || '')}</textarea></label>
+        </article>
+    `).join('');
+    storyboardDraftList.querySelectorAll('[data-story-action]').forEach((button) => {
+        button.addEventListener('click', () => {
+            updateStoryboardDraftFromInputs();
+            const index = Number(button.dataset.storyIndex);
+            if (button.dataset.storyAction === 'remove') storyboardDraft.splice(index, 1);
+            if (button.dataset.storyAction === 'up' && index > 0) [storyboardDraft[index - 1], storyboardDraft[index]] = [storyboardDraft[index], storyboardDraft[index - 1]];
+            if (button.dataset.storyAction === 'down' && index < storyboardDraft.length - 1) [storyboardDraft[index + 1], storyboardDraft[index]] = [storyboardDraft[index], storyboardDraft[index + 1]];
+            renderStoryboardDraft();
+        });
+    });
+}
+
+async function planStoryboardFromCopy() {
+    if (!currentProjectId) return;
+    if (!String(storyCopy?.value || '').trim()) {
+        showToast('请先输入文案', 'error');
+        return;
+    }
+    if (btnPlanStoryboard) btnPlanStoryboard.disabled = true;
+    if (storyPlanStatus) storyPlanStatus.textContent = '正在拆分文案…';
+    try {
+        const data = await apiPost(`/api/projects/${currentProjectId}/story-video/storyboard/plan`, { story_video: getStoryVideoPatch() });
+        if (data?.error) throw new Error(data.error);
+        storyVideoConfig = data.story_video || storyVideoConfig;
+        storyboardDraft = Array.isArray(data?.storyboard?.scenes) ? data.storyboard.scenes : [];
+        renderStoryboardDraft();
+        showToast('分镜草案已生成，可逐镜修改后确认', 'success');
+    } catch (e) {
+        storyboardDraft = [];
+        renderStoryboardDraft();
+        showToast(e.message || '分镜生成失败', 'error');
+    } finally {
+        if (btnPlanStoryboard) btnPlanStoryboard.disabled = false;
+    }
+}
+
+async function applyStoryboardDraft() {
+    if (!currentProjectId || storyboardDraft.length === 0) return;
+    updateStoryboardDraftFromInputs();
+    if (storyboardDraft.some((scene) => !scene.caption || !scene.narration || !(Number(scene.duration) >= 1.5))) {
+        showToast('请补全每个分镜的字幕、旁白和时长', 'error');
+        return;
+    }
+    if (btnApplyStoryboard) btnApplyStoryboard.disabled = true;
+    try {
+        const data = await apiPost(`/api/projects/${currentProjectId}/story-video/storyboard/apply`, {
+            story_video: getStoryVideoPatch(),
+            scenes: storyboardDraft,
+        });
+        if (data?.error) throw new Error(data.error);
+        showToast(`已写入 ${data.scene_count} 个分镜，并同步时间轴`, 'success');
+        await loadProject(currentProjectId);
+    } catch (e) {
+        showToast(e.message || '写入分镜失败', 'error');
+    } finally {
+        if (btnApplyStoryboard) btnApplyStoryboard.disabled = storyboardDraft.length === 0;
+    }
+}
+
+async function loadStoryImageProviders() {
+    try {
+        const data = await api('/api/story-video/image-providers', { silentMeta: true });
+        storyImageProviders = Array.isArray(data?.providers) ? data.providers : [];
+    } catch (e) {
+        storyImageProviders = [];
+    }
+    if (storyImageProvider) {
+        storyImageProvider.innerHTML = storyImageProviders.map((provider) =>
+            `<option value="${_escAttr(provider.id)}">${_esc(provider.name)}</option>`
+        ).join('') || '<option value="demo_placeholder">演示占位图（本地）</option>';
+        toggleRemoteImageProviderFields();
+    }
+}
+
+function toggleRemoteImageProviderFields() {
+    if (storyRemoteProviderFields) {
+        const provider = String(storyImageProvider?.value || '');
+        storyRemoteProviderFields.hidden = !['remote_http', 'openai_images'].includes(provider);
+        if (provider === 'openai_images') {
+            if (storyImageEndpoint) { storyImageEndpoint.value = ''; storyImageEndpoint.placeholder = 'OpenAI 使用固定官方 endpoint'; storyImageEndpoint.disabled = true; }
+            if (storyImageModel && !storyImageModel.value) storyImageModel.value = 'gpt-image-2';
+        } else if (storyImageEndpoint) {
+            storyImageEndpoint.disabled = false; storyImageEndpoint.placeholder = '图片服务 endpoint';
+        }
+    }
+}
+
+function renderStoryImageCandidates() {
+    if (!storyImageCandidateList) return;
+    const storyScenes = scenes.filter((scene) => scene.story_scene_id);
+    if (btnGenerateStoryImages) btnGenerateStoryImages.disabled = storyScenes.length === 0;
+    if (storyImageStatus) storyImageStatus.textContent = storyScenes.length ? `${storyScenes.length} 个分镜待配图` : '等待分镜确认';
+    if (!storyScenes.length) {
+        storyImageCandidateList.innerHTML = '';
+        return;
+    }
+    storyImageCandidateList.innerHTML = storyScenes.map((scene, order) => {
+        const candidates = Array.isArray(scene.image_candidates) ? scene.image_candidates : [];
+        const selectedId = scene.image_selected_candidate || '';
+        const candidateHtml = candidates.map((candidate) => `
+            <button class="story-image-candidate${candidate.id === selectedId ? ' selected' : ''}" data-image-select="${_escAttr(scene.story_scene_id)}" data-candidate-id="${_escAttr(candidate.id)}" title="选择此图片">
+                <img src="${_getImgUrl(candidate.path)}" alt="候选图">
+                <span>${candidate.kind === 'upload' ? '上传' : candidate.kind === 'demo' ? '演示' : '候选'}</span>
+            </button>
+        `).join('') || '<span class="text-muted" style="font-size:12px;">暂无候选图</span>';
+        return `
+            <article class="story-image-scene">
+                <div class="story-image-scene-head"><strong>${order + 1}. ${_esc((scene.caption || scene.script || '').replace(/\n/g, ' '))}</strong><span>${candidates.length} 张</span></div>
+                <div class="story-image-candidates">${candidateHtml}</div>
+                <button class="btn btn-ghost btn-xs story-image-edit" data-image-edit="${_escAttr(scene.story_scene_id)}" ${scene.image ? '' : 'disabled'}>裁剪与画面调整</button>
+                <button class="btn btn-ghost btn-xs story-image-upload" data-image-upload="${_escAttr(scene.story_scene_id)}">上传/替换图片</button>
+            </article>
+        `;
+    }).join('');
+    storyImageCandidateList.querySelectorAll('[data-image-select]').forEach((button) => {
+        button.addEventListener('click', () => selectStoryImageCandidate(button.dataset.imageSelect, button.dataset.candidateId));
+    });
+    storyImageCandidateList.querySelectorAll('[data-image-upload]').forEach((button) => {
+        button.addEventListener('click', () => {
+            storyImageUploadSceneId = button.dataset.imageUpload || '';
+            storySceneImageUpload?.click();
+        });
+    });
+    storyImageCandidateList.querySelectorAll('[data-image-edit]').forEach((button) => {
+        button.addEventListener('click', () => openStoryImageEditor(button.dataset.imageEdit || ''));
+    });
+}
+
+async function generateStoryImageCandidates() {
+    if (!currentProjectId) return;
+    const storyScenes = scenes.filter((scene) => scene.story_scene_id);
+    if (!storyScenes.length) {
+        showToast('请先确认分镜草案', 'error');
+        return;
+    }
+    const provider = String(storyImageProvider?.value || 'demo_placeholder');
+    const candidateCount = Number(storyImageCandidateCount?.value || 2);
+    const providerConfig = provider === 'remote_http'
+        ? { endpoint: String(storyImageEndpoint?.value || '').trim(), api_key: String(storyImageApiKey?.value || '').trim(), model: String(storyImageModel?.value || '').trim(), quality: String(storyImageQuality?.value || '') }
+        : provider === 'openai_images'
+            ? { api_key: String(storyImageApiKey?.value || '').trim(), model: String(storyImageModel?.value || 'gpt-image-2').trim(), quality: String(storyImageQuality?.value || '') }
+            : {};
+    if (provider === 'remote_http' && !providerConfig.endpoint) {
+        showToast('请填写图片服务 endpoint', 'error');
+        return;
+    }
+    if (btnGenerateStoryImages) btnGenerateStoryImages.disabled = true;
+    if (storyImageStatus) storyImageStatus.textContent = '图片任务已提交…';
+    try {
+        const data = await apiPost(`/api/projects/${currentProjectId}/story-video/image-jobs`, {
+            provider,
+            provider_config: providerConfig,
+            candidate_count: candidateCount,
+            scene_ids: storyScenes.map((scene) => scene.story_scene_id),
+        });
+        if (data?.error) throw new Error(data.error);
+        if (storyImageApiKey) storyImageApiKey.value = '';
+        showToast('图片任务已提交', 'success');
+        await pollStoryImageJob(data.job.id);
+    } catch (e) {
+        showToast(e.message || '图片任务提交失败', 'error');
+        renderStoryImageCandidates();
+    } finally {
+        if (btnGenerateStoryImages) btnGenerateStoryImages.disabled = false;
+    }
+}
+
+async function pollStoryImageJob(jobId) {
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        const data = await api(`/api/projects/${currentProjectId}/story-video/image-jobs/${jobId}`, { silentMeta: true });
+        if (data?.error) throw new Error(data.error);
+        const job = data.job || {};
+        if (storyImageStatus) storyImageStatus.textContent = `生成中：${job.completed_scenes || 0}/${(job.scene_ids || []).length}`;
+        if (['completed', 'completed_with_errors', 'failed'].includes(job.status)) {
+            await loadProject(currentProjectId);
+            if (job.status === 'completed') showToast('候选图已生成，请逐镜选择', 'success');
+            if (job.status === 'completed_with_errors') showToast('部分图片生成失败，请查看任务或重试', 'error');
+            if (job.status === 'failed') throw new Error(job.error || '图片任务失败');
+            return;
+        }
+    }
+    throw new Error('图片任务等待超时，请稍后刷新项目');
+}
+
+async function selectStoryImageCandidate(sceneId, candidateId) {
+    if (!currentProjectId) return;
+    try {
+        const data = await apiPost(`/api/projects/${currentProjectId}/story-video/scenes/${encodeURIComponent(sceneId)}/image/select`, { candidate_id: candidateId });
+        if (data?.error) throw new Error(data.error);
+        await loadProject(currentProjectId);
+        showToast('已选择图片并同步时间轴', 'success');
+    } catch (e) {
+        showToast(e.message || '选图失败', 'error');
+    }
+}
+
+async function uploadStorySceneImage() {
+    const file = storySceneImageUpload?.files?.[0];
+    const sceneId = storyImageUploadSceneId;
+    if (!file || !sceneId || !currentProjectId) return;
+    const form = new FormData();
+    form.append('image', file);
+    try {
+        const response = await fetch(`/api/projects/${currentProjectId}/story-video/scenes/${encodeURIComponent(sceneId)}/image/upload`, { method: 'POST', body: form });
+        const data = await response.json();
+        applyServerMeta(data);
+        if (!response.ok) throw new Error(data.error || '上传失败');
+        await loadProject(currentProjectId);
+        showToast('图片已上传并选中', 'success');
+    } catch (e) {
+        showToast(e.message || '上传图片失败', 'error');
+    } finally {
+        storySceneImageUpload.value = '';
+        storyImageUploadSceneId = '';
+    }
+}
+
+function normalizeEditorTransform(value = {}) {
+    const number = (key, fallback, min, max) => Math.min(max, Math.max(min, Number(value[key] ?? fallback) || fallback));
+    return {
+        scale: number('scale', 1, 0.5, 3), position_x: number('position_x', 0, -100, 100), position_y: number('position_y', 0, -100, 100),
+        focus_x: number('focus_x', 50, 0, 100), focus_y: number('focus_y', 50, 0, 100),
+        brightness: number('brightness', 0, -0.5, 0.5), contrast: number('contrast', 1, 0.5, 1.8), saturation: number('saturation', 1, 0, 2),
+    };
+}
+
+function openStoryImageEditor(sceneId) {
+    const scene = scenes.find((item) => item.story_scene_id === sceneId);
+    if (!scene?.image) {
+        showToast('请先选择或上传一张图片', 'error');
+        return;
+    }
+    let transform = normalizeEditorTransform(scene.image_transform || {});
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay story-image-editor-modal';
+    overlay.innerHTML = `
+        <div class="modal-box story-image-editor-box">
+            <div class="modal-header"><h3>图片裁剪与画面调整</h3><button class="btn btn-ghost btn-xs" data-editor-close>×</button></div>
+            <div class="modal-body">
+                <p class="modal-hint">拖动滑块调整画面；点击预览中的位置可设置焦点，并自动将该位置移向画面中心。虚线框为抖音常用安全区域。</p>
+                <div class="story-image-editor-layout">
+                    <div class="story-image-editor-preview" data-editor-preview>
+                        <img src="${_getImgUrl(scene.image)}" alt="编辑预览" data-editor-image>
+                        <div class="story-safe-top"></div><div class="story-safe-bottom"></div><div class="story-focus-dot" data-editor-focus></div>
+                    </div>
+                    <div class="story-image-editor-controls">
+                        <label>缩放 <output data-output="scale"></output><input data-transform="scale" type="range" min="0.5" max="3" step="0.01"></label>
+                        <label>水平位置 <output data-output="position_x"></output><input data-transform="position_x" type="range" min="-100" max="100" step="1"></label>
+                        <label>垂直位置 <output data-output="position_y"></output><input data-transform="position_y" type="range" min="-100" max="100" step="1"></label>
+                        <label>亮度 <output data-output="brightness"></output><input data-transform="brightness" type="range" min="-0.5" max="0.5" step="0.01"></label>
+                        <label>对比度 <output data-output="contrast"></output><input data-transform="contrast" type="range" min="0.5" max="1.8" step="0.01"></label>
+                        <label>饱和度 <output data-output="saturation"></output><input data-transform="saturation" type="range" min="0" max="2" step="0.01"></label>
+                        <button class="btn btn-ghost btn-sm" data-editor-reset>恢复默认</button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-ghost" data-editor-close>取消</button><button class="btn btn-primary" data-editor-save>保存画面调整</button></div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+    const render = () => {
+        const image = overlay.querySelector('[data-editor-image]');
+        image.style.transformOrigin = `${transform.focus_x}% ${transform.focus_y}%`;
+        image.style.transform = `translate(${transform.position_x / 2}%, ${transform.position_y / 2}%) scale(${transform.scale})`;
+        image.style.filter = `brightness(${1 + transform.brightness}) contrast(${transform.contrast}) saturate(${transform.saturation})`;
+        overlay.querySelector('[data-editor-focus]').style.left = `${transform.focus_x}%`;
+        overlay.querySelector('[data-editor-focus]').style.top = `${transform.focus_y}%`;
+        overlay.querySelectorAll('[data-transform]').forEach((input) => { input.value = transform[input.dataset.transform]; });
+        overlay.querySelectorAll('[data-output]').forEach((output) => { output.value = Number(transform[output.dataset.output]).toFixed(2); });
+    };
+    overlay.querySelectorAll('[data-transform]').forEach((input) => input.addEventListener('input', () => { transform[input.dataset.transform] = Number(input.value); render(); }));
+    overlay.querySelector('[data-editor-preview]').addEventListener('click', (event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        transform.focus_x = Math.max(0, Math.min(100, (event.clientX - rect.left) / rect.width * 100));
+        transform.focus_y = Math.max(0, Math.min(100, (event.clientY - rect.top) / rect.height * 100));
+        transform.position_x = (50 - transform.focus_x) * 2;
+        transform.position_y = (50 - transform.focus_y) * 2;
+        render();
+    });
+    overlay.querySelector('[data-editor-reset]').addEventListener('click', () => { transform = normalizeEditorTransform({}); render(); });
+    overlay.querySelectorAll('[data-editor-close]').forEach((button) => button.addEventListener('click', () => overlay.remove()));
+    overlay.querySelector('[data-editor-save]').addEventListener('click', async () => {
+        try {
+            const response = await fetch(`/api/projects/${currentProjectId}/story-video/scenes/${encodeURIComponent(sceneId)}/image-transform`, {
+                method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image_transform: transform }),
+            });
+            const data = await response.json();
+            applyServerMeta(data);
+            if (!response.ok) throw new Error(data.error || '保存失败');
+            await loadProject(currentProjectId);
+            overlay.remove();
+            showToast('画面调整已保存，并会用于最终渲染', 'success');
+        } catch (e) {
+            showToast(e.message || '保存画面调整失败', 'error');
+        }
+    });
+    render();
+}
+
+async function refreshStoryRenderOutputs() {
+    if (!currentProjectId) return;
+    try {
+        const data = await api(`/api/projects/${currentProjectId}/story-video/render/status`, { silentMeta: true });
+        if (data?.error) return;
+        const outputs = data.outputs || {};
+        const preferred = outputs.final?.exists ? outputs.final : outputs.preview?.exists ? outputs.preview : null;
+        if (preferred?.exists) showStoryRenderOutput(preferred, outputs.final?.exists ? 'final' : 'preview');
+        else if (storyRenderStatus && !(data.status?.running || data.status?.queued)) storyRenderStatus.textContent = '等待图片确认';
+    } catch (e) {
+        // Story render endpoints may be unavailable during an older deployment.
+    }
+    refreshStoryPublishPackage();
+}
+
+async function refreshStoryPublishPackage() {
+    if (!currentProjectId || !storyPublishStatus) return;
+    try {
+        const data = await api(`/api/projects/${currentProjectId}/story-video/publish-package`, { silentMeta: true });
+        if (data?.error) return;
+        const publish = data.publish || {};
+        const failed = Object.entries(publish.checks || {}).filter(([, passed]) => !passed).map(([key]) => key);
+        storyPublishStatus.textContent = publish.ready ? '发布验收已通过，可生成发布包' : `发布验收未通过：${failed.join('、') || '请先完成 1080P 正式渲染'}`;
+        if (btnBuildStoryPublishPackage) btnBuildStoryPublishPackage.disabled = !publish.ready;
+        if (storyPublishCopy && publish.title) {
+            const technical = publish.technical || {};
+            const spec = technical.width ? `${technical.width}×${technical.height} · ${technical.fps || 0}fps · ${technical.video_codec || '-'}` : '等待正式成片技术检测';
+            storyPublishCopy.textContent = `${spec}。建议标题：${publish.title}　${(publish.hashtags || []).join(' ')}`;
+        }
+    } catch (e) { /* Older deployments may not have the publishing endpoint. */ }
+}
+
+async function buildStoryPublishPackage() {
+    if (!currentProjectId) return;
+    try {
+        if (btnBuildStoryPublishPackage) btnBuildStoryPublishPackage.disabled = true;
+        if (storyPublishStatus) storyPublishStatus.textContent = '正在提取封面并打包…';
+        const data = await apiPost(`/api/projects/${currentProjectId}/story-video/publish-package`, {});
+        if (data?.error) throw new Error(data.error);
+        const publish = data.publish || {};
+        if (storyPublishStatus) storyPublishStatus.textContent = `发布包已就绪 · ${publish.duration_sec || 0} 秒`;
+        if (storyPublishCopy) storyPublishCopy.textContent = `建议标题：${publish.title || ''}　${(publish.hashtags || []).join(' ')}`;
+        if (storyPublishDownload) { storyPublishDownload.href = data.download_url; storyPublishDownload.style.display = ''; }
+        showToast('发布包已生成：成片、封面和发布文案已打包', 'success');
+    } catch (e) {
+        showToast(e.message || '生成发布包失败', 'error');
+        if (storyPublishStatus) storyPublishStatus.textContent = '发布包生成失败';
+    } finally { refreshStoryPublishPackage(); }
+}
+
+function showStoryRenderOutput(output, mode) {
+    if (!output?.url) return;
+    if (videoPreview) {
+        videoPreview.src = `${output.url}${output.url.includes('?') ? '&' : '?'}t=${Date.now()}`;
+        videoPreview.style.display = '';
+        const placeholder = previewArea?.querySelector('.preview-placeholder');
+        if (placeholder) placeholder.style.display = 'none';
+    }
+    if (storyRenderDownload) {
+        storyRenderDownload.href = `/api/projects/${currentProjectId}/story-video/render/${mode}/download`;
+        storyRenderDownload.style.display = '';
+        storyRenderDownload.textContent = `下载${mode === 'final' ? '1080P 正式版' : '720P 预览版'}`;
+    }
+    if (storyRenderStatus) storyRenderStatus.textContent = mode === 'final' ? '正式版已完成' : '预览版已完成';
+}
+
+async function startStoryVideoRender(mode) {
+    if (!currentProjectId) return;
+    const storyScenes = scenes.filter((scene) => scene.story_scene_id);
+    const missing = storyScenes.filter((scene) => !scene.image);
+    if (!storyScenes.length) {
+        showToast('请先确认文案分镜', 'error');
+        return;
+    }
+    if (missing.length) {
+        showToast(`还有 ${missing.length} 个分镜未选择图片`, 'error');
+        return;
+    }
+    [btnRenderStoryPreview, btnRenderStoryFinal].forEach((button) => { if (button) button.disabled = true; });
+    if (storyRenderStatus) storyRenderStatus.textContent = mode === 'preview' ? '正在生成 720P 预览…' : '正在正式渲染…';
+    if (storyRenderDownload) storyRenderDownload.style.display = 'none';
+    try {
+        const data = await apiPost(`/api/projects/${currentProjectId}/story-video/render`, {
+            mode,
+            include_voiceover: !!storyRenderVoiceover?.checked,
+            include_captions: !!storyRenderCaptions?.checked,
+        });
+        if (data?.error) throw new Error(data.error);
+        await pollStoryVideoRender(mode);
+    } catch (e) {
+        showToast(e.message || '渲染任务提交失败', 'error');
+        if (storyRenderStatus) storyRenderStatus.textContent = '渲染未开始';
+    } finally {
+        [btnRenderStoryPreview, btnRenderStoryFinal].forEach((button) => { if (button) button.disabled = false; });
+    }
+}
+
+async function pollStoryVideoRender(mode) {
+    for (let attempt = 0; attempt < 900; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        const data = await api(`/api/projects/${currentProjectId}/story-video/render/status`, { silentMeta: true });
+        if (data?.error) throw new Error(data.error);
+        const status = data.status || {};
+        if (storyRenderStatus) storyRenderStatus.textContent = status.message || `渲染中 ${status.progress || 0}%`;
+        if (status.error) {
+            if (status.error === 'cancelled') throw new Error('渲染任务已取消');
+            throw new Error(status.error);
+        }
+        if (status.done) {
+            const output = data.outputs?.[mode];
+            if (!output?.exists) throw new Error('渲染完成但找不到输出视频');
+            showStoryRenderOutput(output, mode);
+            showToast(mode === 'preview' ? '720P 预览已生成' : '1080P 正式版已生成', 'success');
+            return;
+        }
+    }
+    throw new Error('渲染等待超时，请稍后刷新项目');
+}
+
 // ============ Event Bindings ============
 function bindEvents() {
+    if (btnPlanStoryboard) btnPlanStoryboard.addEventListener('click', planStoryboardFromCopy);
+    if (btnApplyStoryboard) btnApplyStoryboard.addEventListener('click', applyStoryboardDraft);
+    if (btnGenerateStoryImages) btnGenerateStoryImages.addEventListener('click', generateStoryImageCandidates);
+    if (storyImageProvider) storyImageProvider.addEventListener('change', toggleRemoteImageProviderFields);
+    if (storySceneImageUpload) storySceneImageUpload.addEventListener('change', uploadStorySceneImage);
+    if (btnRenderStoryPreview) btnRenderStoryPreview.addEventListener('click', () => startStoryVideoRender('preview'));
+    if (btnRenderStoryFinal) btnRenderStoryFinal.addEventListener('click', () => startStoryVideoRender('final'));
+    if (btnUploadStoryVoiceover) btnUploadStoryVoiceover.addEventListener('click', () => storyVoiceoverInput?.click());
+    if (storyVoiceoverInput) storyVoiceoverInput.addEventListener('change', uploadStoryVoiceover);
+    if (btnFitStoryVoiceover) btnFitStoryVoiceover.addEventListener('click', fitStoryVoiceover);
+    [storyVoiceoverTrimStart, storyVoiceoverTrimEnd, storyVoiceoverOffset, storyVoiceoverVolume, storyVoiceoverFadeIn, storyVoiceoverFadeOut].forEach((input) => {
+        if (!input) return;
+        input.addEventListener('input', renderStoryVoiceoverLabels);
+        input.addEventListener('change', () => updateStoryVoiceoverSettings().catch((error) => showToast(error.message || '保存配音设置失败', 'error')));
+    });
+    if (storyVoiceoverPlayer) {
+        storyVoiceoverPlayer.addEventListener('play', () => {
+            const start = Number(storyVoiceoverTrimStart?.value || 0);
+            if (storyVoiceoverPlayer.currentTime < start) storyVoiceoverPlayer.currentTime = start;
+        });
+        storyVoiceoverPlayer.addEventListener('timeupdate', () => {
+            const end = Number(storyVoiceoverPlayer.dataset.trimEnd || 0);
+            if (end > 0 && storyVoiceoverPlayer.currentTime >= end) { storyVoiceoverPlayer.pause(); storyVoiceoverPlayer.currentTime = Number(storyVoiceoverTrimStart?.value || 0); }
+        });
+    }
+    if (btnBuildStoryPublishPackage) btnBuildStoryPublishPackage.addEventListener('click', buildStoryPublishPackage);
     // Image upload
     imageUploadZone.addEventListener('click', () => imageInput.click());
     imageInput.addEventListener('change', handleImageUpload);
@@ -3957,6 +4664,7 @@ function normalizeScene(scene = {}) {
         i2v_compare_open: false,
         i2v_compare_left: '',
         i2v_compare_right: '',
+        image_transform: normalizeEditorTransform(scene.image_transform || {}),
         ...scene,
     };
 }

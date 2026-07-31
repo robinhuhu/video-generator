@@ -102,7 +102,9 @@ from services.audio_ducking import (
 )
 from services.text_sanitizer import sanitize_text, sanitize_obj, looks_mojibake, collect_text_issues
 from services.render_profiles import normalize_render_profile, RENDER_PROFILES
+from services.ffmpeg_utils import find_ffmpeg, run_ffmpeg
 from services.quality_gate import run_preflight_checks, run_post_generation_checks
+from services.story_video_schema import normalize_story_video_config, validate_story_video_patch
 from services.i2v_engine import (
     ensure_i2v_defaults,
     generate_candidates as generate_i2v_candidates,
@@ -483,7 +485,7 @@ def _scene_render_signature_payload(scene: dict, config: dict) -> dict:
     scene = ensure_i2v_defaults(sanitize_obj(scene or {}))
     selected = _resolve_scene_selected_video(scene) or {}
     dialogues = scene.get("dialogues", [])
-    has_narration = bool(sanitize_text(scene.get("script", ""))) or (isinstance(dialogues, list) and len(dialogues) > 0)
+    has_narration = bool(sanitize_text(scene.get("narration", "")) or sanitize_text(scene.get("script", ""))) or (isinstance(dialogues, list) and len(dialogues) > 0)
     return {
         "image": sanitize_text(scene.get("image", "")),
         "fallback_image": sanitize_text(scene.get("fallback_image", "")),
@@ -746,7 +748,9 @@ def _sync_scenes_to_timeline(project_id: str) -> dict:
         transition_duration = float(scene.get("transition_duration", 0.8) or 0.8)
         visual_asset_id = f"scene_{i + 1:03d}_visual"
         audio_asset_id = f"scene_{i + 1:03d}_audio"
-        script = sanitize_text(scene.get("script", ""))
+        narration = sanitize_text(scene.get("narration", "")) or sanitize_text(scene.get("script", ""))
+        script = narration or sanitize_text(scene.get("script", ""))
+        caption = sanitize_text(scene.get("caption", ""))
 
         selected_video = _resolve_scene_selected_video(scene)
         if selected_video:
@@ -758,7 +762,7 @@ def _sync_scenes_to_timeline(project_id: str) -> dict:
                 "cover": cover,
                 "duration": duration,
                 "source_scene_index": i,
-                "metadata": {"source": "scene_sync"},
+                "metadata": {"source": "scene_sync", "image_transform": sanitize_obj(scene.get("image_transform", {}))},
             }
         else:
             image_path = sanitize_text(scene.get("image", ""))
@@ -768,7 +772,7 @@ def _sync_scenes_to_timeline(project_id: str) -> dict:
                 "path": image_path,
                 "duration": duration,
                 "source_scene_index": i,
-                "metadata": {"source": "scene_sync"},
+                "metadata": {"source": "scene_sync", "image_transform": sanitize_obj(scene.get("image_transform", {}))},
             }
 
         video_clips.append(
@@ -782,6 +786,15 @@ def _sync_scenes_to_timeline(project_id: str) -> dict:
                 "transition_out": {"type": transition, "duration": transition_duration},
                 "script": script,
                 "source_scene_index": i,
+                "image_transform": sanitize_obj(scene.get("image_transform", {})),
+                "story_scene_id": sanitize_text(scene.get("story_scene_id", "")),
+                "story_source_text": sanitize_text(scene.get("story_source_text", "")),
+                "caption": sanitize_text(scene.get("caption", "")),
+                "narration": sanitize_text(scene.get("narration", "")),
+                "visual_prompt": sanitize_text(scene.get("visual_prompt", "")),
+                "visual_hint": sanitize_text(scene.get("visual_hint", "")),
+                "image_candidates": sanitize_obj(scene.get("image_candidates", [])),
+                "image_selected_candidate": sanitize_text(scene.get("image_selected_candidate", "")),
             }
         )
 
@@ -806,18 +819,24 @@ def _sync_scenes_to_timeline(project_id: str) -> dict:
                 }
             )
 
-        if script:
+        # Timed subtitle items deliberately use the on-screen caption.  This
+        # keeps subtitles concise even when the voiceover is more expressive.
+        if caption or script:
             subtitle_items.append(
                 {
                     "id": f"sub_scene_{i + 1:03d}",
                     "start": round(cursor, 3),
                     "duration": round(max(0.2, duration), 3),
-                    "text": script,
+                    "text": caption or script,
                     "source_scene_index": i,
                 }
             )
 
         cursor += duration
+        # The renderer overlaps adjacent clips for transitions.  Keep the
+        # timeline (and therefore subtitle timings) on that same clock.
+        if i < len(scenes) - 1:
+            cursor -= min(max(0.0, transition_duration), max(0.0, duration - 0.1))
 
     merged_assets = dict(old_assets)
     for key, value in new_assets.items():
@@ -1185,6 +1204,15 @@ def _build_scenes_from_timeline(config: dict, project_id: str) -> list:
             "source_asset_id": asset_id,
             "source_timeline_start": float(clip.get("start", 0) or 0),
             "ken_burns": sanitize_text(clip.get("ken_burns", "zoom_in_center")) or "zoom_in_center",
+            "image_transform": sanitize_obj(clip.get("image_transform", (asset.get("metadata", {}) or {}).get("image_transform", {}))),
+            "story_scene_id": sanitize_text(clip.get("story_scene_id", "")),
+            "story_source_text": sanitize_text(clip.get("story_source_text", "")),
+            "caption": sanitize_text(clip.get("caption", "")),
+            "narration": sanitize_text(clip.get("narration", "")),
+            "visual_prompt": sanitize_text(clip.get("visual_prompt", "")),
+            "visual_hint": sanitize_text(clip.get("visual_hint", "")),
+            "image_candidates": sanitize_obj(clip.get("image_candidates", [])),
+            "image_selected_candidate": sanitize_text(clip.get("image_selected_candidate", "")),
         }
 
         if asset_type == "video":
@@ -1432,8 +1460,14 @@ def _generate_video_worker(project_id: str, config: dict, render_options: dict =
         if not scenes:
             raise ValueError("Please add scenes or timeline clips before generation")
         scenes = [ensure_i2v_defaults(scene) for scene in scenes]
+        story_audio = (config.get("story_video", {}) or {}).get("audio", {}) or {}
+        uploaded_voiceover_path = sanitize_text(story_audio.get("voiceover_path", ""))
+        include_uploaded_voiceover = bool(render_options.get("include_uploaded_voiceover", True))
+        use_uploaded_voiceover = include_uploaded_voiceover and bool(uploaded_voiceover_path and os.path.isfile(uploaded_voiceover_path))
         do_i2v = rerender_scope in {"full", "visual_only"}
-        do_tts = rerender_scope in {"full", "audio_only"}
+        # A full-length uploaded narration replaces per-scene TTS.  It is added
+        # only once during final audio mixing, preserving its natural cadence.
+        do_tts = rerender_scope in {"full", "audio_only"} and not use_uploaded_voiceover
         do_subtitles = rerender_scope in {"full", "subtitles_only"}
         i2v_count = sum(1 for scene in scenes if (scene.get("visual_mode") or "static") == "i2v")
         static_count = max(0, len(scenes) - i2v_count)
@@ -1509,10 +1543,23 @@ def _generate_video_worker(project_id: str, config: dict, render_options: dict =
         creator_username = sanitize_text(config.get("creator_username", ""))
 
         audio_dir = pm.get_audio_dir(project_id)
-        output_path = pm.get_output_path(project_id)
+        output_variant = sanitize_text(render_options.get("output_variant", "default")).strip().lower()
+        if output_variant == "story_preview":
+            output_path = pm.get_story_preview_output_path(project_id)
+        elif output_variant == "story_final":
+            output_path = pm.get_story_final_output_path(project_id)
+        else:
+            output_path = pm.get_output_path(project_id)
+        status["output_variant"] = output_variant
+        status["output_path"] = output_path
         previous_output_path = pm.get_previous_output_path(project_id)
         subtitle_path = pm.get_subtitle_path(project_id)
-        quality_report_path = _quality_report_path(project_id)
+        if output_variant == "story_preview":
+            quality_report_path = pm.get_story_preview_quality_report_path(project_id)
+        elif output_variant == "story_final":
+            quality_report_path = pm.get_story_final_quality_report_path(project_id)
+        else:
+            quality_report_path = _quality_report_path(project_id)
         previous_quality_report_path = pm.get_previous_quality_report_path(project_id)
 
         try:
@@ -1541,7 +1588,7 @@ def _generate_video_worker(project_id: str, config: dict, render_options: dict =
 
         for i, scene in enumerate(scenes):
             _check_cancel()
-            script = sanitize_text(scene.get("script", ""))
+            script = sanitize_text(scene.get("narration", "")) or sanitize_text(scene.get("script", ""))
             dialogues = sanitize_obj(scene.get("dialogues", []))
             existing_audio = sanitize_text(scene.get("audio", ""))
             result = None
@@ -1710,6 +1757,13 @@ def _generate_video_worker(project_id: str, config: dict, render_options: dict =
             bgm_volume=bgm_volume,
             ducking_config=ducking_config,
             audio_config=config.get("audio_config", {}),
+            voiceover_path=uploaded_voiceover_path if use_uploaded_voiceover else None,
+            voiceover_offset_sec=story_audio.get("voiceover_offset_sec", 0),
+            voiceover_volume=story_audio.get("voiceover_volume", 1.0),
+            voiceover_trim_start_sec=story_audio.get("voiceover_trim_start_sec", 0),
+            voiceover_trim_end_sec=story_audio.get("voiceover_trim_end_sec", 0),
+            voiceover_fade_in_sec=story_audio.get("voiceover_fade_in_sec", 0),
+            voiceover_fade_out_sec=story_audio.get("voiceover_fade_out_sec", 0),
             render_profile=render_profile,
             video_title=video_title,
             video_title_font_path=video_title_font["font_path"],
@@ -1724,6 +1778,16 @@ def _generate_video_worker(project_id: str, config: dict, render_options: dict =
             render_stats=render_stats,
             progress_callback=progress_cb,
         )
+        if output_variant == "story_preview":
+            # Keep the preview output light enough for browser review while
+            # preserving the same composition path as the final video.
+            preview_path = output_path.replace(".mp4", "_scaled.mp4")
+            run_ffmpeg([
+                find_ffmpeg(), "-i", output_path, "-vf", "scale=720:1280:flags=lanczos",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-c:a", "aac", "-b:a", "96k",
+                "-movflags", "+faststart", "-y", preview_path,
+            ])
+            os.replace(preview_path, output_path)
         render_stats.setdefault("requested_count", len(force_render_indices) if partial_render_selected_only else 0)
         render_stats.setdefault("total_scene_count", len(scenes))
         render_stats.setdefault("partial_render_mode", partial_render_mode)
@@ -1764,6 +1828,11 @@ def _generate_video_worker(project_id: str, config: dict, render_options: dict =
                     "last_rendered_at": datetime.now().isoformat(),
                 },
             )
+            if output_variant in {"story_preview", "story_final"}:
+                latest_cfg = pm.get_project(project_id) or config
+                story_video = normalize_story_video_config(latest_cfg.get("story_video"))
+                story_video["workflow_stage"] = "completed" if output_variant == "story_final" else "render_preview"
+                pm.update_project(project_id, {"story_video": validate_story_video_patch(story_video)})
             status["render_baseline_updated"] = True
         except Exception:
             status["render_baseline_updated"] = False

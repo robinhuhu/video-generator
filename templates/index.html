@@ -291,6 +291,106 @@
             </aside>
 
             <div class="panel panel-center">
+                <section class="story-workbench" id="storyWorkbench">
+                    <div class="story-workbench-header">
+                        <div>
+                            <h3>文案转分镜</h3>
+                            <p>先生成可编辑分镜；确认后才进入图片生成。</p>
+                        </div>
+                        <span id="storyPlanStatus" class="story-plan-status">待输入文案</span>
+                    </div>
+                        <div class="story-form-grid">
+                        <div class="form-group">
+                            <label for="storyTitle">视频标题</label>
+                            <input id="storyTitle" class="input-field" type="text" placeholder="例如：雨天的车站">
+                        </div>
+                        <div class="form-group">
+                            <label for="storyStyle">视觉风格</label>
+                            <select id="storyStyle" class="select-field"></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="storyTargetDuration">目标时长（秒）</label>
+                            <input id="storyTargetDuration" class="input-field" type="number" min="5" max="600" value="60">
+                        </div>
+                    </div>
+                    <div class="story-style-controls">
+                        <input id="storyCustomStyle" class="input-field" type="text" placeholder="自定义风格补充，例如：低饱和蓝绿色、柔和逆光">
+                        <input id="storyNegativePrompt" class="input-field" type="text" placeholder="负面提示词，例如：水印、文字、畸形手">
+                        <textarea id="storyCharacterProfiles" class="story-copy-input" rows="2" placeholder="人物设定，每行“姓名：外貌、服装、年龄和气质”。会在所有分镜中保持一致。"></textarea>
+                        <input id="storyReferenceAssetIds" class="input-field" type="text" placeholder="参考素材 ID（可选，逗号分隔；供支持参考图的自定义服务使用）">
+                    </div>
+                    <textarea id="storyCopy" class="story-copy-input" rows="5" placeholder="粘贴文案。系统会按自然句子拆分，并为每个分镜生成字幕、旁白、画面提示词和建议时长。"></textarea>
+                    <div class="story-actions">
+                        <button id="btnPlanStoryboard" class="btn btn-accent btn-sm">生成分镜草案</button>
+                        <button id="btnApplyStoryboard" class="btn btn-primary btn-sm" disabled>确认并写入分镜</button>
+                    </div>
+                    <div id="storyboardDraftList" class="storyboard-draft-list" hidden></div>
+                    <div class="story-image-workbench">
+                        <div class="story-workbench-header">
+                            <div>
+                                <h3>分镜图片</h3>
+                                <p>生成候选图后再选择；也可为任一分镜上传替换。</p>
+                            </div>
+                            <span id="storyImageStatus" class="story-plan-status">等待分镜确认</span>
+                        </div>
+                        <div class="story-image-controls">
+                            <select id="storyImageProvider" class="select-field"></select>
+                            <input id="storyImageCandidateCount" class="input-field" type="number" min="1" max="4" value="2" title="每镜候选数">
+                            <button id="btnGenerateStoryImages" class="btn btn-accent btn-sm">批量生成候选图</button>
+                        </div>
+                        <div id="storyRemoteProviderFields" class="story-remote-provider-fields" hidden>
+                            <input id="storyImageEndpoint" class="input-field" type="url" placeholder="图片服务 endpoint">
+                            <input id="storyImageApiKey" class="input-field" type="password" placeholder="API Key（仅用于本次任务，不保存）">
+                            <input id="storyImageModel" class="input-field" type="text" placeholder="模型名称（OpenAI 默认 gpt-image-2）">
+                            <select id="storyImageQuality" class="select-field" title="图片质量">
+                                <option value="">服务默认质量</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option>
+                            </select>
+                        </div>
+                        <input id="storySceneImageUpload" type="file" accept="image/*" hidden>
+                        <div id="storyImageCandidateList" class="story-image-candidate-list"></div>
+                        <div class="story-render-workbench">
+                            <div class="story-workbench-header">
+                                <div><h3>渲染故事视频</h3><p>预览为 720×1280；正式版为 1080×1920。</p></div>
+                                <span id="storyRenderStatus" class="story-plan-status">等待图片确认</span>
+                            </div>
+                            <div class="story-voiceover-controls">
+                                <input id="storyVoiceoverInput" type="file" accept="audio/*,video/mp4,video/webm" hidden>
+                                <button id="btnUploadStoryVoiceover" class="btn btn-ghost btn-sm">上传整段配音</button>
+                                <span id="storyVoiceoverInfo" class="story-plan-status">未上传，将按需使用 AI 旁白</span>
+                                <select id="storyVoiceoverFitMode" class="select-field" title="配音与镜头时长匹配方式">
+                                    <option value="keep_timing">保持镜头节奏</option>
+                                    <option value="fit_to_voiceover">按配音调整镜头时长</option>
+                                </select>
+                                <button id="btnFitStoryVoiceover" class="btn btn-ghost btn-sm" disabled>应用时长匹配</button>
+                            </div>
+                            <div id="storyVoiceoverEditor" class="story-voiceover-editor" hidden>
+                                <audio id="storyVoiceoverPlayer" controls preload="metadata"></audio>
+                                <div class="story-voiceover-timeline"><span id="storyVoiceoverTrimStartMarker"></span><span id="storyVoiceoverTrimEndMarker"></span></div>
+                                <div class="story-voiceover-fields">
+                                    <label>裁切开始 <input id="storyVoiceoverTrimStart" type="range" min="0" max="1" step="0.1"><output id="storyVoiceoverTrimStartLabel">0.0s</output></label>
+                                    <label>裁切结束 <input id="storyVoiceoverTrimEnd" type="range" min="0" max="1" step="0.1"><output id="storyVoiceoverTrimEndLabel">末尾</output></label>
+                                    <label>进入偏移 <input id="storyVoiceoverOffset" type="range" min="0" max="30" step="0.1"><output id="storyVoiceoverOffsetLabel">0.0s</output></label>
+                                    <label>旁白音量 <input id="storyVoiceoverVolume" type="range" min="0" max="2" step="0.05"><output id="storyVoiceoverVolumeLabel">100%</output></label>
+                                    <label>淡入 <input id="storyVoiceoverFadeIn" type="range" min="0" max="10" step="0.1"><output id="storyVoiceoverFadeInLabel">0.0s</output></label>
+                                    <label>淡出 <input id="storyVoiceoverFadeOut" type="range" min="0" max="10" step="0.1"><output id="storyVoiceoverFadeOutLabel">0.0s</output></label>
+                                </div>
+                            </div>
+                            <label class="story-render-option"><input id="storyRenderVoiceover" type="checkbox"> 合成旁白</label>
+                            <label class="story-render-option"><input id="storyRenderCaptions" type="checkbox"> 写入字幕</label>
+                            <div class="story-actions">
+                                <button id="btnRenderStoryPreview" class="btn btn-ghost btn-sm">快速预览</button>
+                                <button id="btnRenderStoryFinal" class="btn btn-primary btn-sm">正式渲染</button>
+                            </div>
+                            <a id="storyRenderDownload" class="btn btn-success btn-sm" style="display:none; margin-top:8px; text-align:center;" download>下载故事视频</a>
+                            <div class="story-publish-package">
+                                <div><strong>抖音发布包</strong><span id="storyPublishStatus" class="story-plan-status">正式成片生成后可打包</span></div>
+                                <p id="storyPublishCopy" class="text-muted">包含 1080P 成片、封面图及可直接复制的发布文案。</p>
+                                <button id="btnBuildStoryPublishPackage" class="btn btn-ghost btn-sm">生成发布包</button>
+                                <a id="storyPublishDownload" class="btn btn-success btn-sm" style="display:none" download>下载发布包 ZIP</a>
+                            </div>
+                        </div>
+                    </div>
+                </section>
                 <div class="panel-header">
                     <h3 class="section-title">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>

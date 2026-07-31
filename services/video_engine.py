@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 from services.constants import OUTPUT_WIDTH, OUTPUT_HEIGHT, FPS
 from services.ffmpeg_utils import find_ffmpeg, run_ffmpeg, get_duration
 from services.focus_engine import compile_focus_expressions, resolve_focus_preset
+from services.image_transform import normalize_image_transform
 
 from services.audio_ducking import resolve_ducking_config, threshold_linear_from_db, duck_gain_from_db
 from services.render_profiles import get_render_params
@@ -114,6 +115,13 @@ def compose_video(
     bgm_volume: float = 0.15,
     ducking_config: Optional[Dict] = None,
     audio_config: Optional[Dict] = None,
+    voiceover_path: Optional[str] = None,
+    voiceover_offset_sec: float = 0.0,
+    voiceover_volume: float = 1.0,
+    voiceover_trim_start_sec: float = 0.0,
+    voiceover_trim_end_sec: float = 0.0,
+    voiceover_fade_in_sec: float = 0.0,
+    voiceover_fade_out_sec: float = 0.0,
     render_profile: str = "publish",
     video_title: str = "",
     video_title_font_path: str = "",
@@ -196,7 +204,7 @@ def compose_video(
         progress_callback(70, "正在混合旁白与 BGM...")
 
     audio_merged = output_path.replace(".mp4", "_audio.m4a")
-    _merge_audio_tracks(ffmpeg, scenes, bgm_path, bgm_volume, audio_merged, ducking_config, render_profile, audio_config)
+    _merge_audio_tracks(ffmpeg, scenes, bgm_path, bgm_volume, audio_merged, ducking_config, render_profile, audio_config, voiceover_path, voiceover_offset_sec, voiceover_volume, voiceover_trim_start_sec, voiceover_trim_end_sec, voiceover_fade_in_sec, voiceover_fade_out_sec)
 
     if progress_callback:
         progress_callback(85, "正在写入最终视频...")
@@ -275,6 +283,7 @@ def _scene_cache_key(scene: Dict, index: int = 0) -> str:
         "i2v_selected": scene.get("i2v_selected", ""),
         "i2v_candidates": scene.get("i2v_candidates", []),
         "focus_points": scene.get("focus_points", []),
+        "image_transform": normalize_image_transform(scene.get("image_transform")),
     }
     raw = json.dumps(payload, ensure_ascii=False, sort_keys=True)
     return hashlib.md5(raw.encode("utf-8")).hexdigest()[:12]
@@ -289,6 +298,7 @@ def _create_scene_clip(ffmpeg: str, scene: Dict, output_path: str):
 
     image = scene["image"]
     ken_burns = scene.get("ken_burns", DEFAULT_KEN_BURNS)
+    image_transform = normalize_image_transform(scene.get("image_transform"))
     total_frames = int(duration * FPS)
     zp_w, zp_h = 2160, 3840
 
@@ -323,12 +333,20 @@ def _create_scene_clip(ffmpeg: str, scene: Dict, output_path: str):
         x = preset["x"].replace("{fps}", str(FPS)).replace("{dur}", str(duration))
         y = preset["y"].replace("{fps}", str(FPS)).replace("{dur}", str(duration))
 
+    scale = image_transform["scale"]
+    position_x = (image_transform["position_x"] + 100.0) / 200.0
+    position_y = (image_transform["position_y"] + 100.0) / 200.0
+    brightness = image_transform["brightness"]
+    contrast = image_transform["contrast"]
+    saturation = image_transform["saturation"]
     filter_complex = (
         f"[0:v]scale={zp_w}:{zp_h}:force_original_aspect_ratio=increase,"
         f"crop={zp_w}:{zp_h}:(iw-{zp_w})/2:(ih-{zp_h})/2,"
         "boxblur=30:30,eq=brightness=-0.12[bg];"
-        f"[1:v]scale={zp_w}:{zp_h}:force_original_aspect_ratio=decrease[fg];"
-        "[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,"
+        f"[1:v]scale={zp_w}:{zp_h}:force_original_aspect_ratio=decrease,"
+        f"scale=trunc(iw*{scale}/2)*2:trunc(ih*{scale}/2)*2,"
+        f"eq=brightness={brightness}:contrast={contrast}:saturation={saturation}[fg];"
+        f"[bg][fg]overlay=(W-w)*{position_x}:(H-h)*{position_y},setsar=1,"
         f"zoompan=z={z}:x={x}:y={y}:d={total_frames}:s={OUTPUT_WIDTH}x{OUTPUT_HEIGHT}:fps={FPS},"
         "format=yuv420p[v]"
     )
@@ -475,6 +493,13 @@ def _merge_audio_tracks(
     ducking_config: Optional[Dict] = None,
     render_profile: str = "publish",
     audio_config: Optional[Dict] = None,
+    voiceover_path: Optional[str] = None,
+    voiceover_offset_sec: float = 0.0,
+    voiceover_volume: float = 1.0,
+    voiceover_trim_start_sec: float = 0.0,
+    voiceover_trim_end_sec: float = 0.0,
+    voiceover_fade_in_sec: float = 0.0,
+    voiceover_fade_out_sec: float = 0.0,
 ):
     profile = get_render_params(render_profile)
     audio_bitrate = profile["audio_bitrate"]
@@ -482,12 +507,19 @@ def _merge_audio_tracks(
     audio_segments = []
     total_duration = 0.0
 
+    if voiceover_path and os.path.isfile(voiceover_path):
+        audio_segments.append((
+            max(0.0, float(voiceover_offset_sec or 0.0)), voiceover_path, max(0.0, min(2.0, float(voiceover_volume or 1.0))),
+            max(0.0, float(voiceover_trim_start_sec or 0.0)), max(0.0, float(voiceover_trim_end_sec or 0.0)),
+            max(0.0, min(30.0, float(voiceover_fade_in_sec or 0.0))), max(0.0, min(30.0, float(voiceover_fade_out_sec or 0.0))),
+        ))
+
     for idx, scene in enumerate(scenes):
         duration = float(scene.get("duration", 5.0) or 5.0)
         audio = scene.get("audio")
 
         if audio and os.path.isfile(audio):
-            audio_segments.append((total_duration, audio))
+            audio_segments.append((total_duration, audio, 1.0, 0.0, 0.0, 0.0, 0.0))
 
         total_duration += duration
         if idx < len(scenes) - 1:
@@ -526,10 +558,22 @@ def _merge_audio_tracks(
     filter_parts = []
     input_idx = 0
 
-    for offset, audio_path in audio_segments:
+    for offset, audio_path, volume, trim_start, trim_end, fade_in, fade_out in audio_segments:
         inputs.extend(["-i", audio_path])
         delay_ms = int(offset * 1000)
-        filter_parts.append(f"[{input_idx}:a]adelay={delay_ms}|{delay_ms}[a{input_idx}]")
+        filters = []
+        if trim_start or trim_end:
+            trim_expr = f"atrim=start={trim_start}"
+            if trim_end > trim_start:
+                trim_expr += f":end={trim_end}"
+            filters.append(trim_expr)
+        if fade_in:
+            filters.append(f"afade=t=in:st=0:d={fade_in}")
+        if fade_out and trim_end > trim_start:
+            fade_start = max(0.0, trim_end - trim_start - fade_out)
+            filters.append(f"afade=t=out:st={fade_start}:d={fade_out}")
+        filters.extend([f"adelay={delay_ms}|{delay_ms}", f"volume={volume}"])
+        filter_parts.append(f"[{input_idx}:a]{','.join(filters)}[a{input_idx}]")
         input_idx += 1
 
     bgm_label = ""

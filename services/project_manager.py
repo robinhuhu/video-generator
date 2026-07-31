@@ -7,6 +7,7 @@ import os
 import shutil
 import uuid
 import copy
+import time
 from datetime import datetime
 from typing import Dict, List, Optional
 from services.text_sanitizer import sanitize_obj
@@ -113,6 +114,7 @@ class ProjectManager:
             "last_render_scene_signatures": [],
             "last_rendered_at": "",
             "scenes": [],
+            "story_video": {},
         }
 
         config = self._ensure_project_schema(config)
@@ -239,6 +241,7 @@ class ProjectManager:
             "scenes": config.get("scenes", []),
             "template_refs": config.get("template_refs", {}),
             "template_overrides": config.get("template_overrides", {}),
+            "story_video": config.get("story_video", {}),
         }
 
     def import_manifest(self, project_id: str, manifest: Dict) -> Dict:
@@ -254,6 +257,7 @@ class ProjectManager:
             "scenes": payload.get("scenes", config.get("scenes", [])),
             "template_refs": payload.get("template_refs", config.get("template_refs", {})),
             "template_overrides": payload.get("template_overrides", config.get("template_overrides", {})),
+            "story_video": payload.get("story_video", config.get("story_video", {})),
         }
         config.update(updates)
         config = self._ensure_project_schema(config)
@@ -361,6 +365,15 @@ class ProjectManager:
         file_data.save(save_path)
         return save_path
 
+    def save_uploaded_voiceover(self, project_id: str, filename: str, file_data) -> str:
+        """Persist one full-length narration track for the story-video workflow."""
+        audio_dir = os.path.join(self.projects_dir, project_id, "audio")
+        os.makedirs(audio_dir, exist_ok=True)
+        safe_name = f"voiceover_{uuid.uuid4().hex[:8]}_{filename}"
+        save_path = os.path.join(audio_dir, safe_name)
+        file_data.save(save_path)
+        return save_path
+
     def get_output_path(self, project_id: str) -> str:
         output_dir = os.path.join(self.projects_dir, project_id, "output")
         os.makedirs(output_dir, exist_ok=True)
@@ -370,6 +383,26 @@ class ProjectManager:
         output_dir = os.path.join(self.projects_dir, project_id, "output")
         os.makedirs(output_dir, exist_ok=True)
         return os.path.join(output_dir, "previous_final.mp4")
+
+    def get_story_preview_output_path(self, project_id: str) -> str:
+        output_dir = os.path.join(self.projects_dir, project_id, "output")
+        os.makedirs(output_dir, exist_ok=True)
+        return os.path.join(output_dir, "story_preview_720p.mp4")
+
+    def get_story_final_output_path(self, project_id: str) -> str:
+        output_dir = os.path.join(self.projects_dir, project_id, "output")
+        os.makedirs(output_dir, exist_ok=True)
+        return os.path.join(output_dir, "story_final_1080p.mp4")
+
+    def get_story_preview_quality_report_path(self, project_id: str) -> str:
+        output_dir = os.path.join(self.projects_dir, project_id, "output")
+        os.makedirs(output_dir, exist_ok=True)
+        return os.path.join(output_dir, "story_preview_quality_report.json")
+
+    def get_story_final_quality_report_path(self, project_id: str) -> str:
+        output_dir = os.path.join(self.projects_dir, project_id, "output")
+        os.makedirs(output_dir, exist_ok=True)
+        return os.path.join(output_dir, "story_final_quality_report.json")
 
     def get_audio_dir(self, project_id: str) -> str:
         audio_dir = os.path.join(self.projects_dir, project_id, "audio")
@@ -399,8 +432,20 @@ class ProjectManager:
     def _save_config(self, project_id: str, config: Dict):
         config_path = os.path.join(self.projects_dir, project_id, "config.json")
         config = sanitize_obj(self._ensure_project_schema(config))
-        with open(config_path, "w", encoding="utf-8") as f:
+        # Background media jobs and HTTP reads can overlap. Write to a sibling
+        # file and atomically replace the config so readers never see a
+        # truncated JSON document.
+        temp_path = f"{config_path}.{uuid.uuid4().hex}.tmp"
+        with open(temp_path, "w", encoding="utf-8") as f:
             json.dump(config, f, ensure_ascii=False, indent=2)
+        for attempt in range(12):
+            try:
+                os.replace(temp_path, config_path)
+                break
+            except PermissionError:
+                if attempt == 11:
+                    raise
+                time.sleep(0.025)
 
     def _ensure_project_schema(self, config: Dict) -> Dict:
         config = sanitize_obj(config or {})
@@ -451,6 +496,10 @@ class ProjectManager:
         config.setdefault("last_rendered_at", "")
         config.setdefault("import_issues", [])
         config.setdefault("project_versions", [])
+        # Kept separate from legacy scenes/timeline until the storyboard phase
+        # creates an explicit mapping between the two representations.
+        from services.story_video_schema import normalize_story_video_config
+        config["story_video"] = normalize_story_video_config(config.get("story_video"))
         history = config.get("history", {}) or {}
         if not isinstance(history, dict):
             history = {}
@@ -495,6 +544,7 @@ class ProjectManager:
             "ducking_config": copy.deepcopy(config.get("ducking_config", {})),
             "asr_config": copy.deepcopy(config.get("asr_config", {})),
             "subtitle_diff_state": copy.deepcopy(config.get("subtitle_diff_state", {})),
+            "story_video": copy.deepcopy(config.get("story_video", {})),
         }
         return snapshot_fields
 
@@ -514,6 +564,7 @@ class ProjectManager:
             "ducking_config",
             "asr_config",
             "subtitle_diff_state",
+            "story_video",
         ):
             if key in state:
                 restored[key] = copy.deepcopy(state[key])

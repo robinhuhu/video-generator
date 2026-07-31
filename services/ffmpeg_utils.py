@@ -5,7 +5,7 @@ Consolidates find_ffmpeg/find_ffprobe/run_ffmpeg from video_engine, i2v_engine, 
 import json
 import os
 import subprocess
-from typing import List
+from typing import Any, Dict, List
 
 
 def find_ffmpeg() -> str:
@@ -77,3 +77,18 @@ def get_duration(video_path: str) -> float:
         return float(data["format"]["duration"])
     except Exception:
         return 5.0
+
+
+def probe_media(media_path: str) -> Dict[str, Any]:
+    """Return stream/format metadata for release validation without guessing."""
+    if not media_path or not os.path.isfile(media_path):
+        return {}
+    cmd = [find_ffprobe(), "-v", "error", "-show_streams", "-show_format", "-of", "json", media_path]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+        if result.returncode != 0:
+            return {}
+        payload = json.loads(result.stdout)
+        return payload if isinstance(payload, dict) else {}
+    except Exception:
+        return {}
